@@ -182,6 +182,14 @@ bool ComboBox::handleEvent(const SDL_Event& event) {
     switch (event.type) {
 
 
+    // Нажатие над раскрытым списком - его: иначе поле под списком забирало фокус, и отпускание уже не выбирало элемент
+    case SDL_MOUSEBUTTONDOWN: {
+        if (isFocused() && isCursorInWidget)
+            return true;
+        break;
+    }
+
+
     // Клик
     case SDL_MOUSEBUTTONUP: {
 
