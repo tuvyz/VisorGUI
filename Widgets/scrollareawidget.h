@@ -277,6 +277,8 @@ public:
 
     // Прокрутка по вертикали до позиции в пикселях от верха содержимого (лишнее обрезается по краям)
     void scrollVerticallyTo(double position) {verticalScroller.moveScroller(position - verticalScroller.getScrollerPos());}
+    // Прокрутка по вертикали: позиция в пикселях от верха содержимого
+    double verticalScrollPosition() {return verticalScroller.getScrollerPos();}
 
     // Установить закрываемость окна
     void setCloseability(bool b);
