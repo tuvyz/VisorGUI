@@ -130,6 +130,14 @@ void Button::updateTexture() {
         imgColorFactor = {1, 1, 1};
     }
 
+    // Свои цвета: у наведённой фон светлее, нажатая - как в теме
+    if (!isButtonPress && !isBlocked) {
+        if (customTextColor.x >= 0)
+            textColor = customTextColor;
+        if (customBackgroundColor.x >= 0)
+            backgroundColor = isCursorOnButton ? glm::min(customBackgroundColor + glm::ivec3(18), glm::ivec3(255)) : customBackgroundColor;
+    }
+
     // Данные текстуры
     auto &data = texture.data;
     std::ranges::fill(data, Pixel(backgroundColor, int(!isLightType) * 255));

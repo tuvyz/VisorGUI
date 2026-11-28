@@ -34,6 +34,9 @@ public:
     // Текст у левого края (строка списка), а не по центру
     void setTextAlignedLeft(bool b) {isTextAlignedLeft = b; updateLater();}
 
+    // Свои цвета текста и фона (0..255; наведённая - фон светлее, нажатая - как в теме); составляющая меньше нуля - цвет темы
+    void setCustomColors(glm::ivec3 text, glm::ivec3 background) {customTextColor = text; customBackgroundColor = background; updateLater();}
+
 private:
 
     // Создание текстуры
@@ -41,6 +44,8 @@ private:
 
     bool isLightType = false; // Если облегчённая версия, то не рисуются границы и фон прозрачный
     bool isTextAlignedLeft = false; // Текст у левого края
+    glm::ivec3 customTextColor = glm::ivec3(-1);       // Свой цвет текста, 0..255; меньше нуля - цвет темы
+    glm::ivec3 customBackgroundColor = glm::ivec3(-1); // Свой цвет фона, 0..255; меньше нуля - цвет темы
 
 
     bool isCursorOnButton = false; // Курсор над кнопкой
