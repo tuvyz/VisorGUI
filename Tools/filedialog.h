@@ -19,6 +19,9 @@ public:
     // Диалог открытия: defaultPath - папка или файл, который будет выбран сразу; filters - пары «подпись, маска»; пусто - не выбран
     std::wstring openFileName(const std::wstring& title, const std::wstring& defaultPath, const std::vector<std::wstring>& filters);
 
+    // Диалог открытия нескольких файлов (Ctrl и Shift в списке): полные пути выбранных; пусто - не выбраны
+    std::vector<std::wstring> openFileNames(const std::wstring& title, const std::wstring& defaultPath, const std::vector<std::wstring>& filters);
+
     // Диалог сохранения: существующий файл перезаписывается молча, без подтверждения
     std::wstring saveFileName(const std::wstring& title, const std::wstring& defaultPath, const std::vector<std::wstring>& filters);
 };
