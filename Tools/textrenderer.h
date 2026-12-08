@@ -19,6 +19,7 @@ struct GlyphTexture {
     int width;
     int height;
     int offsetY;
+    int left;     // Отступ картинки глифа от начала его ячейки, пиксели (у узких букв моноширинного шрифта - заметный)
     int advance;
 
     GlyphTexture(int width, int height)

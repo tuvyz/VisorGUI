@@ -100,6 +100,7 @@ std::shared_ptr<GlyphTexture> TextRenderer::getGlyphTexture(wchar_t character, i
     std::copy(g->bitmap.buffer, g->bitmap.buffer + g->bitmap.width * g->bitmap.rows, glyphTexture->data.begin());
 
     glyphTexture->advance = g->advance.x >> 6;
+    glyphTexture->left = g->bitmap_left;
     glyphTexture->offsetY = g->bitmap.rows - g->bitmap_top;
 
     cache.put(key, glyphTexture);
@@ -117,7 +118,7 @@ void TextRenderer::drawGlyph(Pixel *data, MySize<int> dataSize, std::shared_ptr<
     for (int i = 0; i < glyph->height; ++i) {
         for (int j = 0; j < glyph->width; ++j) {
 
-            int posX = textPos.x + j;
+            int posX = textPos.x + glyph->left + j;
             int posY = textPos.y + i + (fontSize - glyph->height) + glyph->offsetY;
 
             if (posX < 0 || posX >= dataSize.width || posY < 0 || posY >= dataSize.height) {
