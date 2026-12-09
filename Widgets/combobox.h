@@ -3,6 +3,7 @@
 
 #include <VisorGUI/Widgets/abstractwidget.h>
 #include <any>
+#include <algorithm>
 
 
 namespace vgui {
@@ -72,6 +73,9 @@ private:
     int itemHeightPix; // Высота одного элемента
 
     int cursorOnItemId = -1; // Над каким элементов курсор
+    int firstShownItem = 0;  // Первый элемент раскрытого списка на виду: длинный список не уходит за низ окна, а листается колесом
+    int shownItemCount = 0;  // Сколько элементов раскрытого списка на виду
+    bool isScrollToActive = false; // Список только что раскрыли: на виду - активный элемент
 
     // Расчёт размера виджета
     void calcWidgetSize() override;

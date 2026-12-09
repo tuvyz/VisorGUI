@@ -83,10 +83,18 @@ void ComboBox::calcWidgetSize() {
     itemHeightPix = (fontSize + extraPaddingContextText.y) * guiContext->windowScaleFactor();
 
 
-    // По вертикали только по размеру текста
+    // По вертикали только по размеру текста; раскрытый список - не ниже низа окна (остальное листается колесом), активный элемент - на виду
     widgetSize.height = itemHeightPix;
-    if (isFocused())
-        widgetSize.height *= (items.size() + 1);
+    if (isFocused()) {
+        int windowHeight = guiContext->windowSize().height;
+        int roomItemCount = windowHeight > 0 ? (windowHeight - int(widgetPos.y)) / std::max(itemHeightPix, 1) - 1 : int(items.size());
+        shownItemCount = std::clamp(roomItemCount, 1, std::max(int(items.size()), 1));
+        if (isScrollToActive)
+            firstShownItem = activeItemId - shownItemCount / 2;
+        isScrollToActive = false;
+        firstShownItem = std::clamp(firstShownItem, 0, std::max(int(items.size()) - shownItemCount, 0));
+        widgetSize.height *= (shownItemCount + 1);
+    }
 }
 
 
@@ -197,6 +205,7 @@ bool ComboBox::handleEvent(const SDL_Event& event) {
         if (isCursorInWidget) {
             if (!isFocused()) {
                 setFocus();
+                isScrollToActive = true;
                 updateLater();
                 return true;
             } else {
@@ -227,9 +236,26 @@ bool ComboBox::handleEvent(const SDL_Event& event) {
         // Перемещение мыши и выбор элемента
     case SDL_MOUSEMOTION: {
         if (isFocused()) {
-            cursorOnItemId = floor((double(guiContext->cursorPosition().y) - int(widgetPos.y)) / itemHeightPix) - 1;
-            if (cursorOnItemId > items.size() - 1)
+            int shownRow = int(floor((double(guiContext->cursorPosition().y) - int(widgetPos.y)) / itemHeightPix)) - 1;
+            cursorOnItemId = shownRow >= 0 && shownRow < shownItemCount ? firstShownItem + shownRow : -1;
+            if (cursorOnItemId > int(items.size()) - 1)
                 cursorOnItemId = -1;
+            updateTexture();
+            return true;
+        }
+        break;
+    }
+
+
+
+
+        // Колесо над раскрытым списком - листает его
+    case SDL_MOUSEWHEEL: {
+        if (isFocused()) {
+            int previousFirst = firstShownItem;
+            firstShownItem = std::clamp(firstShownItem - event.wheel.y * 3, 0, std::max(int(items.size()) - shownItemCount, 0));
+            if (cursorOnItemId >= 0)
+                cursorOnItemId = std::clamp(cursorOnItemId + firstShownItem - previousFirst, 0, int(items.size()) - 1);
             updateTexture();
             return true;
         }
@@ -295,7 +321,8 @@ void ComboBox::updateTexture() {
         if (isFocused()) {
 
             int yOffset = itemHeightPix; // Начальное смещение для следующего элемента
-            for (int i = 0; i < items.size(); ++i) {
+            int lastShownItem = std::min(firstShownItem + shownItemCount, int(items.size()));
+            for (int i = firstShownItem; i < lastShownItem; ++i) {
 
                 // Чередование фона элементов, под курсором - темнее
                 glm::ivec3 itemBackgroundColor = (i % 2 == 0) ? theme().comboItem : theme().comboItemAlternate;
@@ -311,6 +338,14 @@ void ComboBox::updateTexture() {
                 yOffset += itemHeightPix; // Смещаем позицию для следующего элемента
             }
 
+            // Список не влез целиком - полоса у правого края: где видимая часть во всём списке
+            if (shownItemCount < int(items.size())) {
+                int barWidth = std::max(int(4 * guiContext->windowScaleFactor()), 2);
+                int listHeight = shownItemCount * itemHeightPix;
+                int barHeight = std::max(listHeight * shownItemCount / int(items.size()), barWidth * 2);
+                int barTop = itemHeightPix + (listHeight - barHeight) * firstShownItem / std::max(int(items.size()) - shownItemCount, 1);
+                texture.drawRectangle(texture.width() - barWidth - 2, barTop, barWidth, barHeight, Pixel(textColor));
+            }
         }
     }
 
