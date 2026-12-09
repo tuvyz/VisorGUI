@@ -3,6 +3,7 @@
 
 #include <VisorGUI/Widgets/abstractwidget.h>
 #include <VisorGUI/Widgets/button.h>
+#include <VisorGUI/Widgets/verticallayout.h>
 #include <algorithm>
 #include <functional>
 
@@ -308,6 +309,10 @@ public:
         borderColor = border;
         updateLater();
     }
+
+    // Окно, подогнанное под содержимое, сверяет свой размер с детьми сейчас (рендер зовёт сам; наследник - раньше, если до рендера ставит
+    // прокрутку): помеченные раскладки внутри расставляются до замера
+    void fitToContentNow();
 
     // Рендер: окно, подогнанное под содержимое, сначала сверяет свой размер с детьми
     void render() override;

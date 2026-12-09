@@ -164,12 +164,21 @@ void VerticalLayout::cursorLeftParentWidget() {
 
 
 
+// Расставить сейчас, если пометили (только верхняя раскладка, вложенные расставляет она); окно, подогнанное под содержимое, зовёт
+// до замера детей: иначе в первом кадре видит пустую раскладку и схлопывается
+void VerticalLayout::arrangeIfDirty() {
+    if (isLayoutDirty && dynamic_cast<VerticalLayout*>(parent) == nullptr && guiContext != nullptr && getScaleFactor() > 0)
+        arrange(fitWidth());
+}
+
+
+
+
 // Рендер: верхняя раскладка сначала пересчитывается, если её пометили; своей текстуры нет, рисуются только дети
 void VerticalLayout::render() {
     if (!isVisible)
         return;
-    if (isLayoutDirty && dynamic_cast<VerticalLayout*>(parent) == nullptr && guiContext != nullptr && getScaleFactor() > 0)
-        arrange(fitWidth());
+    arrangeIfDirty();
     if (isNeedUpdate) {
         isNeedUpdate = false;
         update();

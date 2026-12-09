@@ -113,54 +113,69 @@ bool ScrollAreaWidget::handleEvent(const SDL_Event& event) {
 
 
 
-// Рендер: окно, подогнанное под содержимое, сначала сверяет свой размер с детьми
-void ScrollAreaWidget::render() {
+// Окно, подогнанное под содержимое, сверяет свой размер с детьми сейчас (рендер зовёт сам; наследник - раньше, если до рендера ставит
+// прокрутку): помеченные раскладки внутри расставляются до замера
+void ScrollAreaWidget::fitToContentNow() {
     constexpr double contentPadding = 11; // Отступ за самым дальним ребёнком (прокрутка считает 10, лишний пиксель - на округление), в пикселях при full hd
     
-    if (isFitToContent && isVisible && guiContext->windowScaleFactor() > 0) {
-        double scale = getScaleFactor();
-        
-        // Дальний край видимых детей в пикселях при full hd; привязанные к правому или нижнему краю окна и стоящие от окна приложения
-        // (призрак перетаскивания) не считаются
-        glm::dvec2 contentFar(0, 0);
-        for (auto child : children) {
-            bool isPlacedByWindow = child->getPositioningPolicy().first == ABSOLUTE_WINDOW_POSITION || child->getPositioningPolicy().first == RELATIVE_WINDOW_POSITION;
-            if (!child->visible() || child == closeBtn || isPlacedByWindow)
-                continue;
-            glm::dvec2 childPos = child->getStandardWidgetPos();
-            glm::dvec2 childNullOffset = child->getNullOffset();
-            double childWidth = child->getSizePolicy().first == FIXED_SIZE ? child->getStandardWidgetSize().width : child->getWidgetSize().width / scale;
-            double childHeight = child->getSizePolicy().second == FIXED_SIZE ? child->getStandardWidgetSize().height : child->getWidgetSize().height / scale;
-            if (childPos.x >= 0)
-                contentFar.x = (std::max)(contentFar.x, childPos.x + childWidth * (1 - childNullOffset.x));
-            if (childPos.y >= 0)
-                contentFar.y = (std::max)(contentFar.y, childPos.y + childHeight * (1 - childNullOffset.y));
-        }
-        
-        // Окно вокруг содержимого: рамки, заголовок, место под полосы прокрутки
-        double scrollerAreaX = isEnableScrollersVert ? verticalScroller.scrollerAreaStandardSize() : 0;
-        double scrollerAreaY = isEnableScrollersHor ? horizontalScroller.scrollerAreaStandardSize() : 0;
-        double titleHeight = contextText.empty() ? 0 : standardNameAreaHeight;
-        double bordersSize = 2.0 * borderSize / scale;
-        MySize<double> fitSize(std::max(fitMinSize.width, contentFar.x + contentPadding + bordersSize + scrollerAreaX),
-                               (std::max)(fitMinSize.height, contentFar.y + contentPadding + titleHeight + bordersSize + scrollerAreaY));
-        
-        // За край экрана не вылезает (растущее влево - за левый), низ держится выше отступа
-        double rightEdge = standardWidgetPos.x + standardWidgetSize.width;
-        if (isFitGrowsLeft)
-            fitSize.width = (std::min)(fitSize.width, rightEdge);
-        else if (standardWidgetPos.x >= 0)
-            fitSize.width = (std::min)(fitSize.width, guiContext->windowSize().width / scale - standardWidgetPos.x);
-        if (standardWidgetPos.y >= 0)
-            fitSize.height = (std::min)(fitSize.height, guiContext->windowSize().height / scale - standardWidgetPos.y - fitBottomMargin);
-        
-        if (std::abs(fitSize.width - standardWidgetSize.width) > 0.5 || std::abs(fitSize.height - standardWidgetSize.height) > 0.5) {
-            if (isFitGrowsLeft)
-                standardWidgetPos.x = rightEdge - fitSize.width;
-            setStandardWidgetSize(fitSize);
-        }
+    if (!isFitToContent || !isVisible || guiContext->windowScaleFactor() <= 0)
+        return;
+    double scale = getScaleFactor();
+
+    // Раскладка расставляется в своём рендере, после окна: не расставленная (новое окно, сменился текст) - сейчас, иначе высота пустая
+    for (auto child : children)
+        if (VerticalLayout *layout = dynamic_cast<VerticalLayout*>(child))
+            layout->arrangeIfDirty();
+    
+    // Дальний край видимых детей в пикселях при full hd; привязанные к правому или нижнему краю окна и стоящие от окна приложения
+    // (призрак перетаскивания) не считаются
+    glm::dvec2 contentFar(0, 0);
+    for (auto child : children) {
+        bool isPlacedByWindow = child->getPositioningPolicy().first == ABSOLUTE_WINDOW_POSITION || child->getPositioningPolicy().first == RELATIVE_WINDOW_POSITION;
+        if (!child->visible() || child == closeBtn || isPlacedByWindow)
+            continue;
+        glm::dvec2 childPos = child->getStandardWidgetPos();
+        glm::dvec2 childNullOffset = child->getNullOffset();
+        double childWidth = child->getSizePolicy().first == FIXED_SIZE ? child->getStandardWidgetSize().width : child->getWidgetSize().width / scale;
+        double childHeight = child->getSizePolicy().second == FIXED_SIZE ? child->getStandardWidgetSize().height : child->getWidgetSize().height / scale;
+        if (childPos.x >= 0)
+            contentFar.x = (std::max)(contentFar.x, childPos.x + childWidth * (1 - childNullOffset.x));
+        if (childPos.y >= 0)
+            contentFar.y = (std::max)(contentFar.y, childPos.y + childHeight * (1 - childNullOffset.y));
     }
     
+    // Окно вокруг содержимого: рамки, заголовок, место под полосы прокрутки
+    double scrollerAreaX = isEnableScrollersVert ? verticalScroller.scrollerAreaStandardSize() : 0;
+    double scrollerAreaY = isEnableScrollersHor ? horizontalScroller.scrollerAreaStandardSize() : 0;
+    double titleHeight = contextText.empty() ? 0 : standardNameAreaHeight;
+    double bordersSize = 2.0 * borderSize / scale;
+    MySize<double> fitSize(std::max(fitMinSize.width, contentFar.x + contentPadding + bordersSize + scrollerAreaX),
+                           (std::max)(fitMinSize.height, contentFar.y + contentPadding + titleHeight + bordersSize + scrollerAreaY));
+    
+    // За край экрана не вылезает (растущее влево - за левый), низ держится выше отступа
+    double rightEdge = standardWidgetPos.x + standardWidgetSize.width;
+    if (isFitGrowsLeft)
+        fitSize.width = (std::min)(fitSize.width, rightEdge);
+    else if (standardWidgetPos.x >= 0)
+        fitSize.width = (std::min)(fitSize.width, guiContext->windowSize().width / scale - standardWidgetPos.x);
+    if (standardWidgetPos.y >= 0)
+        fitSize.height = (std::min)(fitSize.height, guiContext->windowSize().height / scale - standardWidgetPos.y - fitBottomMargin);
+    
+    if (std::abs(fitSize.width - standardWidgetSize.width) > 0.5 || std::abs(fitSize.height - standardWidgetSize.height) > 0.5) {
+        if (isFitGrowsLeft)
+            standardWidgetPos.x = rightEdge - fitSize.width;
+        setStandardWidgetSize(fitSize);
+    }
+}
+
+
+
+
+
+
+// Рендер: окно, подогнанное под содержимое, сначала сверяет свой размер с детьми
+void ScrollAreaWidget::render() {
+    fitToContentNow();
     AbstractWidget::render();
 }
 
