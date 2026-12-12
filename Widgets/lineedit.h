@@ -2,9 +2,12 @@
 #define LINEEDIT_H
 
 #include <VisorGUI/Widgets/abstractwidget.h>
+#include <VisorGUI/Widgets/popupmenu.h>
 #include <VisorGUI/Tools/textvalidator.h>
 #include <codecvt>
 #include <locale>
+#include <algorithm>
+#include <cwctype>
 #include <VisorGUI/Core/Core.h>
 
 
@@ -27,17 +30,20 @@ public:
         std::wstring text;
     };
 
+    // Подписи пунктов контекстного меню по порядку ContextAction (программа может заменить, например на другом языке)
+    static std::vector<std::wstring> contextMenuTexts;
+
     // Обработка пользовательского ввода
     virtual bool handleEvent(const SDL_Event& event) override;
 
     // Установка валидатора для текста
     void setValidator(TextValidator*);
 
-    // Установка текста
+    // Установка текста (в поле с фокусом - шагом отмены, без фокуса история отмены сбрасывается)
     void setText(std::wstring text) override;
 
     // Очистить поле ввода
-    void clear() {contextText = L""; updateLater();}
+    void clear() {setText(L"");}
 
     // Получить текст
     std::wstring text() {return contextText;}
@@ -52,11 +58,54 @@ public:
 
 protected:
 
-    // Добавить новые символы к тексту
-    void addToText(std::wstring addedText);
+    // Действия контекстного меню
+    enum class ContextAction {Undo, Redo, Cut, Copy, Paste, Delete, SelectAll};
 
-    // Удалить символ из текста (Если isFromLeft == true, то удаление слева от каретки, иначе справа)
-    void eraceSymbolFromText(bool isFromLeft, bool isEmitSignal = true);
+    // Вид правки: подряд идущий ввод, стирание символов и смены текста программой (колесо, протяжка) сливаются в один шаг отмены
+    enum class EditKind {None, Typing, Erasing, Replace, Other};
+
+    // Состояние поля для отмены: текст, каретка и начало выделения
+    struct EditState {
+        std::wstring text;
+        int caretSymbolNum = 0;
+        int selectionAnchor = 0;
+    };
+
+    // Вставка текста на место выделения или у каретки (переносы строк и табуляции - пробелами)
+    void addToText(std::wstring addedText, EditKind kind = EditKind::Other);
+
+    // Удаление выделенного, а без выделения - символа или слова (isWholeWord) слева от каретки (isFromLeft) или справа
+    void eraceSymbolFromText(bool isFromLeft, bool isWholeWord = false);
+
+    // Замена текста правкой пользователя: запоминается для отмены, каретка встаёт на newCaret, выделение снимается
+    void applyEdit(std::wstring newText, int newCaret, EditKind kind);
+
+    // Запоминание текущего состояния шагом отмены (отменённое для возврата сбрасывается)
+    void rememberForUndo();
+
+    // Отмена последней правки, isRedo - возврат отменённого
+    void stepHistory(bool isRedo);
+
+    // Выделение всего текста
+    void selectAll();
+
+    // Копирование выделенного в буфер обмена
+    void copySelection();
+
+    // Вырезание выделенного в буфер обмена
+    void cutSelection();
+
+    // Вставка из буфера обмена
+    void pasteClipboard();
+
+    // Контекстное меню у курсора: только доступные сейчас действия
+    void showContextMenu();
+
+    // Выбран пункт контекстного меню
+    void contextMenuItemSelected_Slot(const PopupMenu::ItemSelected_Event &event);
+
+    // Буква горячей клавиши: по раскладке, а в нелатинской раскладке (кириллица) - по положению клавиши
+    static bool isShortcutLetter(const SDL_Keysym &keysym, char letter);
 
     // Сброс фокуса
     void resetFocus() override;
@@ -64,8 +113,17 @@ protected:
     // Активация фокуса
     void setFocus() override;
 
-    // Выдача номера символа по клику
-    int getSymbolNumByClick();
+    // Номер символа под курсором мыши, 0..длина текста (isCaretPos - ближайшая к курсору позиция каретки между символами)
+    int getSymbolNumByClick(bool isCaretPos = true);
+
+    // Класс символа для слов: 0 - пробел, 1 - буква, цифра или _ (точка и запятая между цифрами тоже: 12.5 - одно слово), 2 - прочие знаки
+    int symbolClass(int symbolNum);
+
+    // Слово (подряд символы одного класса) с символом symbolNum: начало и конец (конец не входит)
+    std::pair<int, int> wordRange(int symbolNum);
+
+    // Куда прыгает каретка с Ctrl: влево - к началу слова, вправо - к началу следующего слова
+    int wordJumpPos(int from, bool isToLeft);
 
 
     TextValidator* validator;
@@ -80,7 +138,7 @@ protected:
     int standardTextOffset = 3;
 
     // Для каретки
-    int caretSymbolNum = 0; // Позиция каретки в символах
+    int caretSymbolNum = 0; // Позиция каретки в символах, 0..длина текста
     int caretColor = 255; // Оттенок каретки
     glm::ivec2 caretAbsWidgetPos; // Первая позиция каретки в текстуре
     int caretTextureHeight; // Высота каретки на текстуре
@@ -88,20 +146,30 @@ protected:
     bool isCaretVisible = false;
     std::vector<int> glyphWidths; // Массив с шириной каждого символа
     std::vector<int> glyphOffsets; // Массив со смещением каждого символа
-    void setCaretNum(int newNum); // Ограничение каретки в границах
+    void setCaretNum(int newNum, bool isExtendSelection = false); // Каретка в границах текста; isExtendSelection - выделение тянется до неё, иначе снимается
     void calcGlyphOffset(); // Определение смещения глифов
+    int glyphPosX(int symbolNum); // Смещение в пикселях от начала текста до позиции каретки symbolNum
 
 
     // Для выделяемой области
-    bool isSelectMode = false;
-    bool isSelectAreaValid = false;;
-    std::pair<int, int> selectSymbol = {-1, -1}; // С какого по какой выделены символы
-    glm::ivec2 selectAreaFirstPos; // Первая позиция выделенной зоны в пикселях
-    glm::ivec2 selectAreaSecondPos; // Вторая позиция выделенной зоны в пикселях
-    void setSelectMode(int first); // Установка режима выделения текста
-    void resetSelectMode(); // Сброс режима выделения текста
-    void setSecondSelectSymbol(int second); // Выбрать второй сивол выделения
-    void resetSelectArea(); // Сброс выделенной области
+    int selectionAnchor = 0; // Начало выделения в позициях каретки: выделено от него до каретки
+    bool isSelectMode = false; // Идёт выделение протяжкой мыши
+    bool isWordSelectMode = false; // Протяжка после двойного клика: выделение растёт целыми словами
+    std::pair<int, int> wordSelectRange = {0, 0}; // Слово двойного клика, от которого растёт выделение
+    int selectionStart() {return std::clamp((std::min)(selectionAnchor, caretSymbolNum), 0, int(contextText.size()));} // Начало выделения
+    int selectionEnd() {return std::clamp((std::max)(selectionAnchor, caretSymbolNum), 0, int(contextText.size()));} // Конец выделения (не входит)
+    bool hasSelection() {return selectionStart() != selectionEnd();} // Есть ли выделение
+
+
+    // Для отмены
+    std::vector<EditState> undoStates; // Шаги отмены, последний - самый свежий
+    std::vector<EditState> redoStates; // Отменённые шаги для возврата
+    EditKind lastEditKind = EditKind::None; // Вид последней правки
+    int lastEditCaret = -1; // Каретка после последней правки: ввод с другого места - новый шаг отмены
+
+
+    // Действия пунктов открытого контекстного меню по порядку
+    std::vector<ContextAction> contextMenuActions;
 };
 
 

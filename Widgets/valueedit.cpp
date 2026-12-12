@@ -146,6 +146,32 @@ bool ValueEdit::handleEvent(const SDL_Event& event) {
                 return true;
             }
         }
+
+        // Стрелки вверх и вниз - шаг значения, PageUp и PageDown - крупный шаг
+        if (event.type == SDL_KEYDOWN && isFocused()) {
+            // Сколько шагов значения за PageUp и PageDown
+            int pageStepsCount = 10;
+
+            int stepsCount = 0;
+            switch (event.key.keysym.sym) {
+            case SDLK_UP:
+                stepsCount = 1;
+                break;
+            case SDLK_DOWN:
+                stepsCount = -1;
+                break;
+            case SDLK_PAGEUP:
+                stepsCount = pageStepsCount;
+                break;
+            case SDLK_PAGEDOWN:
+                stepsCount = -pageStepsCount;
+                break;
+            }
+            if (stepsCount != 0) {
+                setValue(getValue() + stepsCount * step);
+                return true;
+            }
+        }
     }
 
     return LineEdit::handleEvent(event);
