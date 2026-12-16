@@ -1,4 +1,5 @@
 #include <VisorGUI/Widgets/chart.h>
+#include <algorithm>
 
 
 namespace vgui {
@@ -23,7 +24,127 @@ Chart::Chart(MySize<double> standardWidgetSize,
 
 // Обработка пользовательского ввода
 bool Chart::handleEvent(const SDL_Event& event) {
+
+    if (!isVisible)
+        return false;
+
+    // Тянут за край: график держит фокус и получает все события мыши, даже когда курсор вылетел за него
+    if (isResizing) {
+        guiContext->setSystemCursor(resizeCursor(resizeEdges));
+        if (event.type == SDL_MOUSEMOTION) {
+            glm::dvec2 delta = glm::dvec2(event.motion.x, event.motion.y) - resizeGrabPoint;
+            double scale = getScaleFactor();
+            double width = std::clamp(resizeGrabSize.width + delta.x * resizeEdges.x, minResizeSize.width * scale, (std::max)(minResizeSize.width * scale, double(guiContext->windowSize().width)));
+            double height = std::clamp(resizeGrabSize.height + delta.y * resizeEdges.y, minResizeSize.height * scale, (std::max)(minResizeSize.height * scale, double(guiContext->windowSize().height)));
+            standardWidgetSize = MySize<double>(width / scale, height / scale);
+            update();
+        } else if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
+            isResizing = false;
+            resetFocus();
+            em.emitEvent(Resized_Event(this));
+        }
+        return true;
+    }
+
+    if (!cursorInWidget()) {
+        if (hoveredArrow != 0 || pressedArrow != 0) {
+            hoveredArrow = 0;
+            pressedArrow = 0;
+            updateLater();
+        }
+        return false;
+    }
+
+    glm::dvec2 cursor = glm::dvec2(guiContext->cursorPosition()) - widgetPos;
+    glm::ivec2 edges = edgesUnderCursor(cursor);
+    if (edges != glm::ivec2(0))
+        guiContext->setSystemCursor(resizeCursor(edges));
+
+    // Стрелка под курсором подсвечивается
+    int arrow = edges == glm::ivec2(0) ? arrowUnderCursor(cursor) : 0;
+    if (arrow != hoveredArrow) {
+        hoveredArrow = arrow;
+        updateLater();
+    }
+    if (arrow != 0)
+        guiContext->setSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
+        if (edges != glm::ivec2(0)) {
+            isResizing = true;
+            resizeEdges = edges;
+            resizeGrabPoint = glm::dvec2(event.button.x, event.button.y);
+            resizeGrabSize = widgetSize;
+            setFocus();
+            return true;
+        }
+        if (arrow != 0) {
+            pressedArrow = arrow;
+            return true;
+        }
+    }
+    if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT && pressedArrow != 0) {
+        bool isSameArrow = pressedArrow == arrow;
+        pressedArrow = 0;
+        if (isSameArrow)
+            em.emitEvent(PageTurn_Event(this, arrow));
+        return true;
+    }
     return false;
+}
+
+
+
+
+// Свободные края под курсором (cursor - от левого верхнего угла виджета, пиксели), как resizeEdges
+glm::ivec2 Chart::edgesUnderCursor(glm::dvec2 cursor) {
+    constexpr double gripSize = 6; // Ширина полосы у края, за которую тянут, пиксели при full hd
+    if (!isResizable)
+        return glm::ivec2(0);
+    double grip = gripSize * getScaleFactor();
+    glm::ivec2 edges(0);
+    if (nullOffset.x < 0.5 && cursor.x > widgetSize.width - grip)
+        edges.x = 1;
+    if (nullOffset.x >= 0.5 && cursor.x < grip)
+        edges.x = -1;
+    if (nullOffset.y < 0.5 && cursor.y > widgetSize.height - grip)
+        edges.y = 1;
+    if (nullOffset.y >= 0.5 && cursor.y < grip)
+        edges.y = -1;
+    return edges;
+}
+
+
+
+
+// Стрелки заголовка: квадраты у левого и правого края полосы заголовка
+constexpr double arrowBoxSize = 28;  // Сторона квадрата стрелки, пиксели при full hd
+constexpr double arrowBoxInset = 8;  // Отступ квадрата стрелки от края виджета, пиксели при full hd
+
+// Стрелка заголовка под курсором: -1 - левая, 1 - правая, 0 - нет
+int Chart::arrowUnderCursor(glm::dvec2 cursor) {
+    if (!isPageArrows)
+        return 0;
+    double scale = getScaleFactor();
+    double box = arrowBoxSize * scale;
+    double top = (offsetWorkArea.y - box) / 2;
+    if (cursor.y < top || cursor.y > top + box)
+        return 0;
+    if (cursor.x > arrowBoxInset * scale && cursor.x < arrowBoxInset * scale + box)
+        return -1;
+    if (cursor.x < widgetSize.width - arrowBoxInset * scale && cursor.x > widgetSize.width - arrowBoxInset * scale - box)
+        return 1;
+    return 0;
+}
+
+
+
+
+// Курсор мыши для растягивания этими краями
+SDL_SystemCursor Chart::resizeCursor(glm::ivec2 edges) {
+    if (edges.x != 0 && edges.y != 0)
+        return edges.x * edges.y < 0 ? SDL_SYSTEM_CURSOR_SIZENESW : SDL_SYSTEM_CURSOR_SIZENWSE;
+    return edges.x != 0 ? SDL_SYSTEM_CURSOR_SIZEWE : SDL_SYSTEM_CURSOR_SIZENS;
 }
 
 
@@ -115,11 +236,37 @@ void Chart::updateTexture() {
 
     drawGrid();
 
-    // Отрисовка данных
-    for (int i = 1; i < data.size(); ++i) {
-        drawLine(valueToPixel(data[i - 1]), valueToPixel(data[i]), Pixel(220));
+    // Отрисовка рядов
+    for (const ChartSeries &line : series)
+        for (int i = 1; i < (int)line.points.size(); ++i)
+            drawLine(valueToPixel(line.points[i - 1]), valueToPixel(line.points[i]), line.color);
+
+    // Легенда: подписи рядов их цветом в правом верхнем углу поля графика
+    double scale = getScaleFactor();
+    int legendLine = 0;
+    for (const ChartSeries &line : series) {
+        if (line.name.empty())
+            continue;
+        glm::ivec2 legendPos(int(texture.width() - offsetWorkArea.x - 6 * scale), int(offsetWorkArea.y + (4 + legendLine * (fontSize + 4)) * scale));
+        texture.drawText(legendPos, line.name, int(fontSize * scale), {-1, 0}, {line.color.r, line.color.g, line.color.b});
+        ++legendLine;
     }
-    
+
+    // Заголовок и стрелки по его краям
+    if (!title.empty())
+        texture.drawText(glm::ivec2(texture.width() / 2, int(offsetWorkArea.y / 2)), title, int(fontSize * scale), {-0.5, -0.5}, {220, 220, 220});
+    if (isPageArrows) {
+        double box = arrowBoxSize * scale;
+        int top = int((offsetWorkArea.y - box) / 2);
+        for (int arrow : {-1, 1}) {
+            int left = arrow < 0 ? int(arrowBoxInset * scale) : int(texture.width() - arrowBoxInset * scale - box);
+            if (hoveredArrow == arrow)
+                texture.drawRectangle(left, top, int(box), int(box), Pixel(80));
+            texture.drawText(glm::ivec2(int(left + box / 2), int(top + box / 2)), arrow < 0 ? L"<" : L">", int((fontSize + 4) * scale), {-0.5, -0.5},
+                             hoveredArrow == arrow ? glm::ivec3(255, 255, 255) : glm::ivec3(190, 190, 190));
+        }
+    }
+
     if (isDrawBorders)
         drawBorders();
 
@@ -136,20 +283,23 @@ void Chart::updateTexture() {
 // Отрисовка сетки и осей
 void Chart::drawGrid() {
 
-    glm::ivec2 nullPos = valueToPixel({0, 0});
+    // Оси пересекаются в нуле, а если ноль вне диапазона - у ближнего края (у шкалы дБ ниже нуля ось X внизу)
+    glm::vec2 nullValue(std::clamp(0.0f, (std::min)(xRange.first, xRange.second), (std::max)(xRange.first, xRange.second)),
+                        std::clamp(0.0f, (std::min)(yRange.first, yRange.second), (std::max)(yRange.first, yRange.second)));
+    glm::ivec2 nullPos = valueToPixel(nullValue);
 
     // Отрисовка сетки и цифр по оси Y
-    glm::vec2 clickY(0, yRange.first);
+    glm::vec2 clickY(nullValue.x, yRange.first);
     while (clickY.y <= yRange.second + yStep * 0.01f) { // Допуск только на погрешность накопления, чтобы не вылезать за верх, если диапазон не кратен шагу
         glm::ivec2 pixPos = valueToPixel(clickY);
         texture.drawRectangle(0, pixPos.y, texture.width(), 1, Pixel(80));
-        if (std::fabs(clickY.y) > 1e-4f) // Равенство нулю
+        if (std::fabs(clickY.y - nullValue.y) > 1e-4f) // Подпись у пересечения осей - только на оси X
             texture.drawText(glm::ivec2(pixPos.x - 5 * getScaleFactor(), pixPos.y), detail::doubleToWString(clickY.y), fontSize * getScaleFactor(), {-1, -0.5}, {220, 220, 220});
         clickY.y += yStep;
     }
 
     // Отрисовка сетки и цифр по оси X
-    glm::vec2 clickX(xRange.first, 0);
+    glm::vec2 clickX(xRange.first, nullValue.y);
     while (clickX.x <= xRange.second + xStep * 0.01f) { // Допуск только на погрешность накопления, чтобы не вылезать за край, если диапазон не кратен шагу
         glm::ivec2 pixPos = valueToPixel(clickX);
         texture.drawRectangle(pixPos.x, 0, 1, texture.height(), Pixel(80));
@@ -174,21 +324,24 @@ void Chart::drawGrid() {
 // Автоподгон диапозонов
 void Chart::autoFit()
 {
-    if (data.empty())
-        return;
-    
-    // --- Поиск min/max ---
-    float minX = data[0].x;
-    float maxX = data[0].x;
-    float minY = data[0].y;
-    float maxY = data[0].y;
-    
-    for (const auto& p : data) {
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
+    // --- Поиск min/max по всем рядам ---
+    bool isFound = false;
+    float minX = 0, maxX = 0, minY = 0, maxY = 0;
+    for (const ChartSeries &line : series) {
+        for (const auto& p : line.points) {
+            if (!isFound) {
+                minX = maxX = p.x;
+                minY = maxY = p.y;
+                isFound = true;
+            }
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+        }
     }
+    if (!isFound)
+        return;
     
     // защита от вырожденного диапазона
     if (fabsf(maxX - minX) < 1e-12f)
