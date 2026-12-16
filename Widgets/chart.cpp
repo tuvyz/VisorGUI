@@ -285,9 +285,9 @@ void Chart::updateTexture() {
 // Отрисовка сетки и осей
 void Chart::drawGrid() {
 
-    // Оси пересекаются в нуле, а если ноль вне диапазона - у ближнего края (у шкалы дБ ниже нуля ось X внизу)
-    glm::vec2 nullValue(std::clamp(0.0f, (std::min)(xRange.first, xRange.second), (std::max)(xRange.first, xRange.second)),
-                        std::clamp(0.0f, (std::min)(yRange.first, yRange.second), (std::max)(yRange.first, yRange.second)));
+    // Оси пересекаются в нуле, если он внутри диапазона, иначе - у начала диапазона (у шкалы дБ до нуля сверху ось X внизу)
+    glm::vec2 nullValue(0.0f > xRange.first && 0.0f < xRange.second ? 0.0f : xRange.first,
+                        0.0f > yRange.first && 0.0f < yRange.second ? 0.0f : yRange.first);
     glm::ivec2 nullPos = valueToPixel(nullValue);
 
     // Отрисовка сетки и цифр по оси Y
