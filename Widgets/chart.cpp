@@ -236,7 +236,9 @@ void Chart::updateTexture() {
 
     drawGrid();
 
-    // Отрисовка рядов
+    // Отрисовка данных и рядов
+    for (int i = 1; i < (int)data.size(); ++i)
+        drawLine(valueToPixel(data[i - 1]), valueToPixel(data[i]), Pixel(220));
     for (const ChartSeries &line : series)
         for (int i = 1; i < (int)line.points.size(); ++i)
             drawLine(valueToPixel(line.points[i - 1]), valueToPixel(line.points[i]), line.color);
@@ -327,8 +329,11 @@ void Chart::autoFit()
     // --- Поиск min/max по всем рядам ---
     bool isFound = false;
     float minX = 0, maxX = 0, minY = 0, maxY = 0;
-    for (const ChartSeries &line : series) {
-        for (const auto& p : line.points) {
+    std::vector<const std::vector<glm::vec2>*> lines{&data};
+    for (const ChartSeries &line : series)
+        lines.push_back(&line.points);
+    for (const std::vector<glm::vec2> *points : lines) {
+        for (const auto& p : *points) {
             if (!isFound) {
                 minX = maxX = p.x;
                 minY = maxY = p.y;

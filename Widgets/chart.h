@@ -46,11 +46,11 @@ public:
     // Установка шага
     void setStep(float xStep, float yStep) {this->xStep = xStep; this->yStep = yStep; updateLater();}
 
-    // Обновление данных одним рядом светло-серого цвета без подписи
-    void updateData(std::vector<glm::vec2> &data) {series.resize(1); series[0].points = std::move(data); series[0].color = Pixel(220); series[0].name.clear(); updateLater();}
+    // Обновление данных: один ряд светло-серого цвета без подписи (ряды updateSeries убираются)
+    void updateData(std::vector<glm::vec2> &data) {this->data = std::move(data); series.clear(); updateLater();}
 
-    // Несколько рядов своими цветами, подписанные - в легенде в правом верхнем углу
-    void updateSeries(std::vector<ChartSeries> &series) {this->series = std::move(series); updateLater();}
+    // Несколько рядов своими цветами, подписанные - в легенде в правом верхнем углу (ряд updateData убирается)
+    void updateSeries(std::vector<ChartSeries> &series) {this->series = std::move(series); data.clear(); updateLater();}
 
     // Заголовок над графиком (пусто - без заголовка)
     void setTitle(const std::wstring &title) {this->title = title; updateLater();}
@@ -87,7 +87,10 @@ protected:
     float xStep;
     float yStep;
 
-    // Ряды графика
+    // Данные графика одним светло-серым рядом (updateData; наследники рисуют их сами)
+    std::vector<glm::vec2> data;
+
+    // Ряды графика своими цветами (updateSeries)
     std::vector<ChartSeries> series;
 
     // Заголовок и стрелки в нём
