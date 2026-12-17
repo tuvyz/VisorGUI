@@ -259,7 +259,7 @@ void Chart::updateTexture() {
     // Легенда: подписи рядов их цветом строкой в нижнем поле под графиком - на поле графика она закрывала линии
     double scale = getScaleFactor();
     int legendFont = int(fontSize * scale);
-    int legendX = int(offsetWorkArea.x);
+    int legendX = int(8 * scale);
     int legendY = int(texture.height() - (fontSize * 0.5 + 3) * scale);
     for (const ChartSeries &line : series) {
         if (line.name.empty())
