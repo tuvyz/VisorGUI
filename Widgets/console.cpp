@@ -47,14 +47,6 @@ void Console::commandProcessed(bool b) {
 bool Console::handleEvent(const SDL_Event& event) {
     if (isVisible) {
 
-        if (event.type == CONSOLE_CMD)
-            return false;
-
-        if (event.key.keysym.scancode == SDL_SCANCODE_GRAVE)
-            return true;
-
-
-
         if (event.type == SDL_KEYDOWN) {
 
             switch (event.key.keysym.sym) {

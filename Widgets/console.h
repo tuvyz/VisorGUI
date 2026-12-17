@@ -10,12 +10,6 @@ namespace vgui {
 
 
 
-#define CONSOLE_CMD SDL_USEREVENT // Событие SDL с командой, введённой в консоли
-
-
-
-
-
 class Console : public LineEdit
 {
 public:

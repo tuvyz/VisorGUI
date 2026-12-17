@@ -11,12 +11,6 @@ GuiEngine::GuiEngine(SDL_Window* window)
     toolTip = new ToolTip;
     toolTip->setGuiContext(&guiContext);
 
-    // Консоль
-    console = new Console;
-    addGuiObject(console);
-    console->setVisible(isConsoleActive);
-    SUBSCRIBE_TO_EVENT(console, Console::CommandEntered_Event, this, &GuiEngine::commandEntered_Slot);
-
     // Установка скейл фактора
     MySize<int> windowSize;
     SDL_GetWindowSize(window, &windowSize.width, &windowSize.height);
@@ -29,15 +23,6 @@ GuiEngine::~GuiEngine() {
     removeAllWidgets();
     delete toolTip;
 }
-
-
-
-// Использование консоли
-void GuiEngine::useConsole(bool b) {
-    isUseConsole = b;
-}
-
-
 
 
 
@@ -123,29 +108,6 @@ bool GuiEngine::handleEvent(const SDL_Event& event) {
     }
 
 
-    // Обработка команды происходит без фокусов
-    if (event.type == CONSOLE_CMD) {
-        for (auto widget : widgets) {
-            if (widget->handleEvent(event))
-                isEventProcessed = true;
-        }
-        console->commandProcessed(isEventProcessed);
-        return isEventProcessed;
-    }
-
-
-    // Проверка на открытие/закрытие консоли
-    if (isUseConsole) {
-        if (event.type == SDL_KEYDOWN) {
-            if (event.key.keysym.scancode == SDL_SCANCODE_GRAVE) {
-                isConsoleActive = !isConsoleActive;
-                console->setVisible(isConsoleActive);
-                return true;
-            }
-        }
-    }
-
-
     // Обработка только виджета с фокусом, если фокус есть
     GuiObject *focusWidget = guiContext.focusedWidget();
     if (focusWidget != nullptr) {
@@ -175,7 +137,7 @@ bool GuiEngine::handleEvent(const SDL_Event& event) {
             isEventProcessed = true;
             
             // Окно, забравшее нажатие кнопки мыши, поднимается наверх, но под окна, которые оно само открыло этим нажатием
-            if (event.type == SDL_MOUSEBUTTONDOWN && widget != console) {
+            if (event.type == SDL_MOUSEBUTTONDOWN) {
                 for (int raisedIndex = 0; raisedIndex < int(widgets.size()); ++raisedIndex) {
                     if (widgets[raisedIndex] != widget)
                         continue;
@@ -280,26 +242,6 @@ void GuiEngine::updateScaleFactor(double scaleFactor, MySize<int> windowSize) {
 
 
 
-
-
-// Ввод команды в консоли
-void GuiEngine::commandEntered_Slot(const Console::CommandEntered_Event &e) {
-    lastCommand = e.text;
-    SDL_Event event;
-    SDL_zero(event);
-    event.type = CONSOLE_CMD;
-    event.user.data1 = reinterpret_cast<void*>(&lastCommand);
-    SDL_PushEvent(&event); // Отправляем событие
-}
-// Пример
-//if (event.type == CONSOLE_CMD) {
-//    std::wstring data(GET_COMMAND_STR(event));
-//    std::wistringstream iss(data);
-//    int number;
-//    iss >> number;
-
-//    boneWindow->setStandardWidgetSize(MySize<double>(350, number));
-//}
 
 
 } // namespace vgui

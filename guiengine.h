@@ -4,7 +4,6 @@
 
 #include <VisorGUI/GuiObject.h>
 #include <VisorGUI/Tools/guicontext.h>
-#include <VisorGUI/Widgets/console.h>
 #include <VisorGUI/Widgets/tooltip.h>
 
 
@@ -46,19 +45,12 @@ public:
 
     GuiContext& context() {return guiContext;}
 
-    // Использование консоли
-    void useConsole(bool b);
-
-    // Клавиатура занята интерфейсом: есть виджет в фокусе (поле ввода) или открыта консоль
-    bool isKeyboardCaptured() {return guiContext.focusedWidget() != nullptr || isConsoleActive;}
+    // Клавиатура занята интерфейсом: есть виджет в фокусе (поле ввода)
+    bool isKeyboardCaptured() {return guiContext.focusedWidget() != nullptr;}
 
 private:
 
-    bool isUseConsole = false;
-    Console *console;
-    bool isConsoleActive = false;
     ToolTip *toolTip = nullptr; // Подсказка у курсора: рисуется поверх виджетов этого движка
-    std::wstring lastCommand;
 
     GuiContext guiContext;
 
@@ -73,9 +65,6 @@ private:
 
     // Всплывающее меню из контекста: новое получает контекст, закрытые удаляются
     void updatePopups();
-
-    // Слоты
-    void commandEntered_Slot(const Console::CommandEntered_Event&); // Ввод команды в консоли
 
 };
 
