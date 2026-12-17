@@ -36,6 +36,11 @@ public:
     public:
         Resized_Event(void* sender) : Event(sender) {}
     };
+    // Щёлкнули левой кнопкой по графику (не по стрелкам и не по краям растягивания)
+    class Clicked_Event : public Event {
+    public:
+        Clicked_Event(void* sender) : Event(sender) {}
+    };
 
     // Обработка пользовательского ввода
     virtual bool handleEvent(const SDL_Event& event) override;
@@ -61,6 +66,9 @@ public:
     // Растягивание мышью за свободные края - противоположные точке привязки nullOffset (у привязанного к левому нижнему углу - правый
     // и верхний); minSize - наименьший размер при full hd. Отпустили - Resized_Event
     void setResizable(bool b, MySize<double> minSize = MySize<double>(200, 120)) {isResizable = b; minResizeSize = minSize;}
+    
+    // Ось X по логарифму (частоты): значения X больше нуля, деления - 1, 2, 5 в каждом десятке, тысячи подписываются «1k»; шаг X не нужен
+    void setLogScaleX(bool b) {isLogScaleX = b; updateLater();}
     
     // Автоподгон диапозонов
     void autoFit();
@@ -99,6 +107,10 @@ protected:
     int hoveredArrow = 0; // Стрелка под курсором: -1 - левая, 1 - правая, 0 - нет
     int pressedArrow = 0; // Стрелка, на которой нажали кнопку мыши (срабатывает, если отпустили на ней же)
 
+    // Ось X по логарифму
+    bool isLogScaleX = false;
+    bool isPlotPressed = false; // Левую кнопку нажали на поле графика (щелчок - если отпустили на нём же)
+    
     // Растягивание за свободные края
     bool isResizable = false;
     MySize<double> minResizeSize{200, 120}; // Наименьший размер при full hd

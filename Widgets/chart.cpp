@@ -47,6 +47,7 @@ bool Chart::handleEvent(const SDL_Event& event) {
     }
 
     if (!cursorInWidget()) {
+        isPlotPressed = false;
         if (hoveredArrow != 0 || pressedArrow != 0) {
             hoveredArrow = 0;
             pressedArrow = 0;
@@ -82,12 +83,20 @@ bool Chart::handleEvent(const SDL_Event& event) {
             pressedArrow = arrow;
             return true;
         }
+        isPlotPressed = true;
+        return true;
     }
     if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT && pressedArrow != 0) {
         bool isSameArrow = pressedArrow == arrow;
         pressedArrow = 0;
         if (isSameArrow)
             em.emitEvent(PageTurn_Event(this, arrow));
+        return true;
+    }
+    if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT && isPlotPressed) {
+        isPlotPressed = false;
+        if (edges == glm::ivec2(0) && arrow == 0)
+            em.emitEvent(Clicked_Event(this));
         return true;
     }
     return false;
@@ -167,7 +176,10 @@ void Chart::updateParamsAfterScale() {
 
 // Функция для перевода значений на графике в координаты пикселей
 glm::ivec2 Chart::valueToPixel(glm::vec2 value) {
-    int pixelX = offsetWorkArea.x + static_cast<int>((value.x - xRange.first) / (xRange.second - xRange.first) * (texture.width() - 2 * offsetWorkArea.x));
+    float shareX = (value.x - xRange.first) / (xRange.second - xRange.first);
+    if (isLogScaleX)
+        shareX = std::log10((std::max)(value.x, 1e-30f) / xRange.first) / std::log10(xRange.second / xRange.first);
+    int pixelX = offsetWorkArea.x + static_cast<int>(shareX * (texture.width() - 2 * offsetWorkArea.x));
     int pixelY = texture.height() - offsetWorkArea.y - static_cast<int>((value.y - yRange.first) / (yRange.second - yRange.first) * (texture.height() - 2 * offsetWorkArea.y));
     return glm::ivec2(pixelX, pixelY);
 }
@@ -177,7 +189,8 @@ glm::ivec2 Chart::valueToPixel(glm::vec2 value) {
 
 // Функция для перевода координат пикселей в значения на графике
 glm::vec2 Chart::pixelToValue(glm::ivec2 pixel) {
-    float valueX = xRange.first + (pixel.x - offsetWorkArea.x) * (xRange.second - xRange.first) / (texture.width() - 2 * offsetWorkArea.x);
+    float shareX = (pixel.x - offsetWorkArea.x) / float(texture.width() - 2 * offsetWorkArea.x);
+    float valueX = isLogScaleX ? xRange.first * std::pow(xRange.second / xRange.first, shareX) : xRange.first + shareX * (xRange.second - xRange.first);
     float valueY = yRange.first + ((texture.height() - offsetWorkArea.y - pixel.y) / (float)(texture.height() - 2 * offsetWorkArea.y)) * (yRange.second - yRange.first);
     return glm::vec2(valueX, valueY);
 }
@@ -300,9 +313,24 @@ void Chart::drawGrid() {
         clickY.y += yStep;
     }
 
+    // Логарифмическая ось X: деления 1, 2, 5 в каждом десятке, тысячи - «1k»
+    if (isLogScaleX) {
+        for (float decade = std::pow(10.0f, std::floor(std::log10(xRange.first))); decade <= xRange.second; decade *= 10) {
+            for (float multiplier : {1.0f, 2.0f, 5.0f}) {
+                float value = decade * multiplier;
+                if (value < xRange.first * 0.999f || value > xRange.second * 1.001f)
+                    continue;
+                glm::ivec2 pixPos = valueToPixel(glm::vec2(value, nullValue.y));
+                texture.drawRectangle(pixPos.x, 0, 1, texture.height(), Pixel(80));
+                std::wstring label = value >= 1000 ? detail::doubleToWString(value / 1000) + L"k" : detail::doubleToWString(value);
+                texture.drawText(glm::ivec2(pixPos.x, pixPos.y + 5 * getScaleFactor()), label, fontSize * getScaleFactor(), glm::vec2(-0.5, 0), {220, 220, 220});
+            }
+        }
+    }
+    
     // Отрисовка сетки и цифр по оси X
     glm::vec2 clickX(xRange.first, nullValue.y);
-    while (clickX.x <= xRange.second + xStep * 0.01f) { // Допуск только на погрешность накопления, чтобы не вылезать за край, если диапазон не кратен шагу
+    while (!isLogScaleX && clickX.x <= xRange.second + xStep * 0.01f) { // Допуск только на погрешность накопления, чтобы не вылезать за край, если диапазон не кратен шагу
         glm::ivec2 pixPos = valueToPixel(clickX);
         texture.drawRectangle(pixPos.x, 0, 1, texture.height(), Pixel(80));
         texture.drawText(glm::ivec2(pixPos.x, pixPos.y + 5 * getScaleFactor()), detail::doubleToWString((std::fabs(clickX.x) < 1e-4f) ? 0 : clickX.x),
