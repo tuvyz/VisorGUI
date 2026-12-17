@@ -256,15 +256,16 @@ void Chart::updateTexture() {
         for (int i = 1; i < (int)line.points.size(); ++i)
             drawLine(valueToPixel(line.points[i - 1]), valueToPixel(line.points[i]), line.color);
 
-    // Легенда: подписи рядов их цветом в правом верхнем углу поля графика
+    // Легенда: подписи рядов их цветом строкой в нижнем поле под графиком - на поле графика она закрывала линии
     double scale = getScaleFactor();
-    int legendLine = 0;
+    int legendFont = int(fontSize * scale);
+    int legendX = int(offsetWorkArea.x);
+    int legendY = int(texture.height() - (fontSize * 0.5 + 3) * scale);
     for (const ChartSeries &line : series) {
         if (line.name.empty())
             continue;
-        glm::ivec2 legendPos(int(texture.width() - offsetWorkArea.x - 6 * scale), int(offsetWorkArea.y + (4 + legendLine * (fontSize + 4)) * scale));
-        texture.drawText(legendPos, line.name, int(fontSize * scale), {-1, 0}, {line.color.r, line.color.g, line.color.b});
-        ++legendLine;
+        texture.drawText(glm::ivec2(legendX, legendY), line.name, legendFont, {0, -0.5}, {line.color.r, line.color.g, line.color.b});
+        legendX += guiContext->textRenderer.calculateTextSize(line.name, legendFont).width + int(12 * scale);
     }
 
     // Заголовок и стрелки по его краям
