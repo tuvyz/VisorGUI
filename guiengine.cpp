@@ -87,6 +87,43 @@ void GuiEngine::renderOverlay() {
 // Обработка пользовательского ввода
 bool GuiEngine::handleEvent(const SDL_Event& event) {
     std::unique_lock<std::recursive_mutex> un(mainMtx);
+    TextSelection &selection = guiContext.textSelection;
+
+    // Тянут выделение текста: мышь до отпускания кнопки - только ему, даже за пределами виджетов и окна
+    if (selection.dragging()) {
+        if (event.type == SDL_MOUSEMOTION) {
+            selection.dragTo(glm::ivec2(event.motion.x, event.motion.y));
+            guiContext.setSystemCursor(SDL_SYSTEM_CURSOR_IBEAM);
+            platform().applyCursor();
+            return true;
+        }
+        if (event.type == SDL_MOUSEBUTTONUP && event.button.button == SDL_BUTTON_LEFT) {
+            selection.endDrag();
+            return true;
+        }
+    }
+
+    // Ctrl+C копирует выделенный текст, пока клавиатуру не держит поле ввода
+    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_c && (event.key.keysym.mod & KMOD_CTRL) &&
+        guiContext.focusedWidget() == nullptr && selection.copyToClipboard())
+        return true;
+
+    // Нажатие левой кнопкой мимо текста снимает прежнее выделение
+    bool isLeftPress = event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT;
+    if (isLeftPress)
+        selection.startClick();
+    bool isEventProcessed = dispatchEvent(event);
+    if (isLeftPress && !selection.startedThisClick())
+        selection.clear();
+    return isEventProcessed;
+}
+
+
+
+
+
+// Раздача события всплывающему меню, виджету с фокусом, модальному окну или всем виджетам сверху вниз
+bool GuiEngine::dispatchEvent(const SDL_Event& event) {
 
     bool isEventProcessed = false;
 

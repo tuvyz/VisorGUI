@@ -82,6 +82,20 @@ void TextRenderer::getGlyphWidths(std::vector<int> &glyphWidths, const std::wstr
 
 
 
+// Подъём над базовой линией и спуск под неё для размера шрифта, пиксели (оба положительные); базовая линия текста drawText -
+// на fontSize ниже его верха
+glm::ivec2 TextRenderer::verticalMetrics(int fontSize) {
+    if (face == nullptr || FT_Set_Pixel_Sizes(face, 0, fontSize))
+        return glm::ivec2(fontSize, fontSize / 4);
+    return glm::ivec2(int(face->size->metrics.ascender >> 6), int(-face->size->metrics.descender >> 6));
+}
+
+
+
+
+
+
+
 // Создаёт текстуру глифа, либо загружает из кэша
 std::shared_ptr<GlyphTexture> TextRenderer::getGlyphTexture(wchar_t character, int fontSize) {
     auto key = std::make_pair(character, fontSize);

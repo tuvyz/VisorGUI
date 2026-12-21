@@ -17,11 +17,13 @@ Label::Label(MySize<double> standardWidgetSize,
 
 
 
-// Обработка пользовательского ввода: ввод не забирает, только сообщает наведение ради подсказки
+// Обработка пользовательского ввода: забирает только нажатие на текст (начало выделения), наведение сообщает ради подсказки
 bool Label::handleEvent(const SDL_Event& event) {
+    if (!isVisible)
+        return false;
     if (event.type == SDL_MOUSEMOTION && !toolTip.empty())
         cursorInWidget();
-    return false;
+    return handleTextSelection(event);
 }
 
 
@@ -41,7 +43,7 @@ void Label::updateTexture() {
         texture.drawImage({textureWidth / 2, textureHeight / 2}, contextImageResourcePath, widgetSize.height, {-0.5, -0.5}, {1.0, 1.0, 1.0});
     } else {
         // Отрисовка текста по центру по Y
-        texture.drawText({int(textIndent * guiContext->windowScaleFactor()), textureHeight / 2}, contextText, fontSize * guiContext->windowScaleFactor(), {0, -0.5}, textColor);
+        drawSelectableText({int(textIndent * guiContext->windowScaleFactor()), textureHeight / 2}, contextText, fontSize * guiContext->windowScaleFactor(), {0, -0.5}, textColor);
     }
     
     texture.update();

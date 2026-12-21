@@ -6,6 +6,7 @@
 #include <VisorGUI/Tools/textrenderer.h>
 #include <VisorGUI/Tools/imagerenderer.h>
 #include <VisorGUI/Tools/filedialog.h>
+#include <VisorGUI/Tools/textselection.h>
 
 
 namespace vgui {
@@ -27,6 +28,7 @@ public:
     TextRenderer textRenderer; // Рисовальщик текста
     ImageRenderer imageRenderer;// Рисовальщик картинок
     FileDialog fileDialog; // Файловый диалог
+    TextSelection textSelection; // Выделение текста мышью
 
     // Скейл окна относительно стандартного размера
     double windowScaleFactor() {return _windowScaleFactor;}

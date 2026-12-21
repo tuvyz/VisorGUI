@@ -38,7 +38,7 @@ struct Theme {
     // Поле ввода
     Pixel inputBackground = Pixel(60);
     glm::ivec3 inputText = {200, 200, 200};
-    Pixel inputSelection = Pixel(120);
+    Pixel inputSelection = Pixel(48, 100, 206); // Заливка выделенного текста - в полях и надписях; на тёмной буквы белые
     Pixel inputCaret = Pixel(255);
 
     // Переключатель и галка: текст включённого и выключенного, фон переключателя

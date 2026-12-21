@@ -56,10 +56,14 @@ public:
     // Возвращает ширину каждого глифа в строке
     void getGlyphWidths(std::vector<int> &glyphWidths, const std::wstring& text, int fontSize);
 
+    // Подъём над базовой линией и спуск под неё для размера шрифта, пиксели (оба положительные); базовая линия текста drawText -
+    // на fontSize ниже его верха
+    glm::ivec2 verticalMetrics(int fontSize);
+
 
 private:
     FT_Library ft;
-    FT_Face face;
+    FT_Face face = nullptr;
     detail::LruCache<std::pair<wchar_t, int>, GlyphTexture> cache;
 
     std::vector<unsigned char> fontData; // Сырые данные файла шрифта .ttf

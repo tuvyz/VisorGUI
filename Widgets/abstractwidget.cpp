@@ -18,6 +18,8 @@ detail::OpenGLBuffer *quadVBO = nullptr;
 
 
 AbstractWidget::~AbstractWidget() {
+    if (isSelectionRegistered && guiContext != nullptr)
+        guiContext->textSelection.forgetWidget(this);
     for (auto child : children) {
         delete child;
     }
@@ -124,7 +126,7 @@ void AbstractWidget::update() {
 
 
     updateBuffer();
-    updateTexture();
+    redrawTexture();
 }
 
 
@@ -360,11 +362,12 @@ void AbstractWidget::render() {
 
     if (isNeedUpdate) {
         isNeedUpdate = false;
+        isNeedRedraw = false;
         update();
-    } else {
+    } else if (isNeedRedraw || isAnimationEnabled) {
         // Если включена анимация, то каждый раз происходит перерисовка
-        if (isAnimationEnabled)
-            updateTexture();
+        isNeedRedraw = false;
+        redrawTexture();
     }
 
     // Включаем учёт альфа канала
@@ -504,6 +507,97 @@ bool AbstractWidget::cursorInWidget() {
         guiContext->hoverToolTip(toolTip, widgetPos, widgetSize);
 
     return result;
+}
+
+
+
+
+
+
+
+// Перерисовка текстуры с новой записью строк для выделения
+void AbstractWidget::redrawTexture() {
+    std::vector<SelectableRun> previousRuns;
+    previousRuns.swap(selectableRuns);
+    updateTexture();
+
+    // Текст под выделением сменился - прежнее выделение к нему уже не относится
+    if (guiContext == nullptr || !guiContext->textSelection.involves(this))
+        return;
+    bool isSameText = previousRuns.size() == selectableRuns.size();
+    for (size_t index = 0; isSameText && index < previousRuns.size(); ++index)
+        isSameText = previousRuns[index].text == selectableRuns[index].text;
+    if (!isSameText)
+        guiContext->textSelection.clear();
+}
+
+
+
+
+
+
+
+// Текст, который можно выделить мышью: рисуется как drawText и записывается в selectableRuns, выделенная часть - белым
+// по заливке выделения. Звать только из updateTexture
+void AbstractWidget::drawSelectableText(glm::ivec2 basePos, const std::wstring &text, int fontSize, glm::vec2 shiftPercent, glm::ivec3 color) {
+    texture.drawText(basePos, text, fontSize, shiftPercent, color);
+    if (guiContext == nullptr || !isTextSelectable || text.empty())
+        return;
+
+    // Строка ложится так же, как в TextRenderer::drawText: верх текста - basePos со сдвигом, базовая линия - на fontSize ниже
+    TextRenderer &renderer = guiContext->textRenderer;
+    std::vector<int> glyphWidths;
+    renderer.getGlyphWidths(glyphWidths, text, fontSize);
+    SelectableRun run;
+    run.text = text;
+    run.edges.resize(text.size() + 1, 0);
+    for (size_t index = 0; index < glyphWidths.size(); ++index)
+        run.edges[index + 1] = run.edges[index] + glyphWidths[index];
+    glm::ivec2 textPos;
+    textPos.x = basePos.x + shiftPercent.x * (run.edges.back() - 1);
+    textPos.y = basePos.y + shiftPercent.y * (fontSize - 1);
+    glm::ivec2 metrics = renderer.verticalMetrics(fontSize);
+    run.position = glm::ivec2(textPos.x, textPos.y + fontSize - metrics.x);
+    run.height = metrics.x + metrics.y;
+
+    int runIndex = int(selectableRuns.size());
+    selectableRuns.push_back(run);
+    isSelectionRegistered = true;
+
+    // Выделенная часть: заливка выделения и буквы поверх неё (белые на тёмной заливке, свои - на светлой)
+    std::pair<int, int> selected = guiContext->textSelection.range(this, runIndex);
+    if (selected.second <= selected.first)
+        return;
+    Pixel fill = theme().inputSelection;
+    int fillLeft = textPos.x + run.edges[selected.first];
+    texture.drawRectangle(fillLeft, run.position.y, run.edges[selected.second] - run.edges[selected.first], run.height, fill);
+    glm::ivec3 selectedColor = (fill.r * 299 + fill.g * 587 + fill.b * 114) / 1000 < 150 ? glm::ivec3(255, 255, 255) : color;
+    texture.drawText({fillLeft, textPos.y}, text.substr(selected.first, selected.second - selected.first), fontSize, {0, 0}, selectedColor);
+}
+
+
+
+
+
+
+
+// Нажатие и наведение на выделяемый текст: начинает выделение (true - событие забрано), над текстом ставит курсор-палочку.
+// Виджет зовёт это из своего handleEvent
+bool AbstractWidget::handleTextSelection(const SDL_Event &event) {
+    if (!isTextSelectable || selectableRuns.empty() || guiContext == nullptr)
+        return false;
+
+    if (event.type == SDL_MOUSEMOTION) {
+        int run = 0;
+        int symbol = 0;
+        if (cursorInWidget() && TextSelection::hitWidget(this, guiContext->cursorPosition(), run, symbol))
+            guiContext->setSystemCursor(SDL_SYSTEM_CURSOR_IBEAM);
+        return false;
+    }
+
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT && cursorInWidget())
+        return guiContext->textSelection.begin(this, glm::ivec2(event.button.x, event.button.y), event.button.clicks);
+    return false;
 }
 
 

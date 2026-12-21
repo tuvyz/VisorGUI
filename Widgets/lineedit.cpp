@@ -863,17 +863,23 @@ void LineEdit::updateTexture() {
     // Обновление данных текстуры
     std::ranges::fill(texture.data, backgroundColor_local);
 
-    // Отрисовка выделенной области
+    // Отрисовка текста
+    int fontPixelSize = fontSize * guiContext->windowScaleFactor();
+    int textStartPosX = offsetWorkArea.x + textOffset + scrollOffset.x;
+    texture.drawText({textStartPosX, texture.height() / 2}, contextText, fontPixelSize, {0, -0.5}, textColor_local);
+
+
+    // Выделенная часть, как у надписей: заливка на высоту строки шрифта и буквы поверх (белые на тёмной заливке, свои - на светлой)
     if (hasSelection()) {
-        int textStartPosX = offsetWorkArea.x + textOffset + scrollOffset.x;
+        int textTop = texture.height() / 2 - 0.5f * (fontPixelSize - 1);
+        glm::ivec2 metrics = guiContext->textRenderer.verticalMetrics(fontPixelSize);
         int areaLeft = textStartPosX + glyphPosX(selectionStart());
         int areaRight = textStartPosX + glyphPosX(selectionEnd());
-        texture.drawRectangle(areaLeft, offsetWorkArea.y, areaRight - areaLeft, texture.height() - 2 * offsetWorkArea.y, theme().inputSelection);
+        Pixel fill = theme().inputSelection;
+        texture.drawRectangle(areaLeft, textTop + fontPixelSize - metrics.x, areaRight - areaLeft, metrics.x + metrics.y, fill);
+        glm::ivec3 selectedColor = (fill.r * 299 + fill.g * 587 + fill.b * 114) / 1000 < 150 ? glm::ivec3(255, 255, 255) : textColor_local;
+        texture.drawText({areaLeft, textTop}, contextText.substr(selectionStart(), selectionEnd() - selectionStart()), fontPixelSize, {0, 0}, selectedColor);
     }
-
-
-    // Отрисовка текста
-    texture.drawText({offsetWorkArea.x + textOffset + scrollOffset.x, texture.height() / 2}, contextText, fontSize * guiContext->windowScaleFactor(), {0, -0.5}, textColor_local);
 
 
     // Отрисовка каретки

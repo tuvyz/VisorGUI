@@ -17,7 +17,7 @@ public:
           glm::dvec2 nullOffset = glm::dvec2(0, 0),
           std::wstring text = std::wstring());
 
-    // Обработка пользовательского ввода
+    // Обработка пользовательского ввода: забирает только нажатие на текст (начало выделения), наведение сообщает ради подсказки
     bool handleEvent(const SDL_Event& event) override;
 
     // Установить цвет текста

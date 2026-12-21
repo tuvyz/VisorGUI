@@ -76,6 +76,7 @@ public:
     int getBorderSize() {return borderSize;}
     WidgetTexture &getTexture() {return texture;}
     std::vector<AbstractWidget*> &getChildren() {return children;}
+    AbstractWidget *getParent() {return parent;}
     std::wstring getContextText() {return contextText;}
     virtual std::wstring getText() {return contextText;}
 
@@ -97,6 +98,13 @@ public:
 
     // Обрезка в рамках родителя
     void setScissorInParent(bool b) {isScissorInParent = b; updateLater();}
+
+    // Можно ли выделять мышью текст, нарисованный через drawSelectableText (по умолчанию можно; снимают у текста поверх
+    // нажимаемого, чтобы нажатие доходило до того, что под ним)
+    void setTextSelectable(bool b) {isTextSelectable = b; updateLater();}
+    bool textSelectable() {return isTextSelectable;}
+    // Строки текста для выделения, записанные при последней отрисовке
+    const std::vector<SelectableRun> &getSelectableRuns() {return selectableRuns;}
 
     // Едет ли виджет вместе с прокруткой родителя (крестик в заголовке окна стоит на месте)
     void setScrolledWithParent(bool b) {isScrolledWithParent = b; updateLater();}
@@ -162,6 +170,8 @@ public:
 
     // Обновить текстуру в цикле отрисовки
     void updateLater() {isNeedUpdate = true;}
+    // Перерисовать только текстуру в цикле отрисовки, без пересчёта размера и положения
+    void redrawLater() {isNeedRedraw = true;}
 
 protected:
 
@@ -178,6 +188,7 @@ protected:
     WidgetTexture texture;
 
     bool isNeedUpdate = true;
+    bool isNeedRedraw = false; // Перерисовать текстуру в следующем кадре (выделение текста), без update
 
     bool isAnimationEnabled = false; // Если включена анимация, то будет вызывать перерисовка виджета в каждом кадре
 
@@ -187,6 +198,20 @@ protected:
     bool isScissorInParent = true; // Будет обрезаться в рамках рабочей области родителя
     bool isScrolledWithParent = true; // Едет вместе с прокруткой родителя
     bool isBlocked = false; // Заблокирован: не принимает ввод, рисуется приглушённым
+
+    // Текст, который можно выделить мышью: рисуется как drawText и записывается в selectableRuns, выделенная часть - белым
+    // по заливке выделения. Звать только из updateTexture
+    void drawSelectableText(glm::ivec2 basePos, const std::wstring &text, int fontSize, glm::vec2 shiftPercent = {0, 0},
+                            glm::ivec3 color = {240, 240, 240});
+    // Нажатие и наведение на выделяемый текст: начинает выделение (true - событие забрано), над текстом ставит курсор-палочку.
+    // Виджет зовёт это из своего handleEvent
+    bool handleTextSelection(const SDL_Event &event);
+    // Перерисовка текстуры с новой записью строк для выделения
+    void redrawTexture();
+
+    std::vector<SelectableRun> selectableRuns; // Строки текста для выделения с последней отрисовки
+    bool isTextSelectable = true;
+    bool isSelectionRegistered = false;        // Рисовал выделяемый текст: при удалении сообщает выделению
 
     // Если виджет содержит текст
     std::wstring contextText;

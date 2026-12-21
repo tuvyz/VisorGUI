@@ -42,7 +42,7 @@ Theme Theme::light() {
     result.sliderArrow = Pixel(150, 143, 132);
     result.inputBackground = Pixel(255, 255, 255);
     result.inputText = ink;
-    result.inputSelection = Pixel(190, 210, 245);
+    result.inputSelection = Pixel(48, 100, 206);
     result.inputCaret = Pixel(47, 111, 223);
     result.switchText = ink;
     result.switchTextOff = muted;

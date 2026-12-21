@@ -65,9 +65,15 @@ Two things every program needs besides the widgets (see `Core/WindowFrame.h`):
 - `vgui::setupWindowHints()` before `SDL_Init` and `SDL_WINDOW_ALLOW_HIGHDPI` on the window: real screen pixels, otherwise Windows scaling above 100% stretches the picture and text gets blurry.
 - `vgui::FrameBuffer`: draw the whole frame into it and copy it to the window in one step before `SDL_GL_SwapWindow` (`begin(windowSize)`, scene and `gui.render()`, `present()`). Without it the NVIDIA driver in DXGI presentation mode sometimes shows a half-drawn frame and the interface flickers.
 
+## Text selection
+
+Text can be selected with the mouse like in a browser: drag across labels (and across several widgets of one window, in widget tree order), double click selects a word, triple click a line, `Ctrl+C` copies (lines at the same height are joined with tabs, so a table pastes into a spreadsheet). A click elsewhere clears the selection. The fill is `theme().inputSelection`; on a dark fill the selected letters are white, on a light one they keep their colour. Text fields use the same look.
+
+`Label` supports it out of the box. A custom widget draws its text with `drawSelectableText` instead of `texture.drawText` (only from `updateTexture`) and calls `handleTextSelection(event)` from `handleEvent`. `setTextSelectable(false)` turns it off for a widget, e.g. a label lying over something clickable or HUD text over a game world, where a press on the text should go through.
+
 ## Hooks
 
-`vgui::platform()` holds what the library takes from the program, all optional: `loadResource` (fonts and images by name, by default a file path or the library's own `Resources`), `cursorPosition`, `requestCursor` / `applyCursor` (mouse cursor shape), `log`. Set them before creating the first `GuiEngine`.
+`vgui::platform()` holds what the library takes from the program, all optional: `loadResource` (fonts and images by name, by default a file path or the library's own `Resources`), `resourceDirectory` (the library's own `Resources` folder; set it from the exe location if the program folder can be moved), `cursorPosition`, `requestCursor` / `applyCursor` (mouse cursor shape), `log`. Set them before creating the first `GuiEngine`.
 
 ## Fonts
 
