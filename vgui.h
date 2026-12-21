@@ -2,6 +2,7 @@
 
 // Вся библиотека одним заголовком
 #include <VisorGUI/guiengine.h>
+#include <VisorGUI/Core/WindowFrame.h>
 #include <VisorGUI/Widgets/abstractwidget.h>
 #include <VisorGUI/Widgets/button.h>
 #include <VisorGUI/Widgets/chart.h>

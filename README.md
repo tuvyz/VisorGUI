@@ -58,6 +58,13 @@ button->eventManager().subscribe<vgui::Button::Click_Event>(&gui, [](const vgui:
 //   gui.render() after your scene
 ```
 
+## Window setup
+
+Two things every program needs besides the widgets (see `Core/WindowFrame.h`):
+
+- `vgui::setupWindowHints()` before `SDL_Init` and `SDL_WINDOW_ALLOW_HIGHDPI` on the window: real screen pixels, otherwise Windows scaling above 100% stretches the picture and text gets blurry.
+- `vgui::FrameBuffer`: draw the whole frame into it and copy it to the window in one step before `SDL_GL_SwapWindow` (`begin(windowSize)`, scene and `gui.render()`, `present()`). Without it the NVIDIA driver in DXGI presentation mode sometimes shows a half-drawn frame and the interface flickers.
+
 ## Hooks
 
 `vgui::platform()` holds what the library takes from the program, all optional: `loadResource` (fonts and images by name, by default a file path or the library's own `Resources`), `cursorPosition`, `requestCursor` / `applyCursor` (mouse cursor shape), `log`. Set them before creating the first `GuiEngine`.
