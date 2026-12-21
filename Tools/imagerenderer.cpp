@@ -85,10 +85,16 @@ std::shared_ptr<ImageTexture> ImageRenderer::getImageTexture(const std::wstring&
     }
 
     std::vector<unsigned char> imageData = platform().loadResource(imageResourcePath);
-    int width, height, channels;
-    Pixel* srcData = reinterpret_cast<Pixel*>(stbi_load_from_memory(imageData.data(), imageData.size(), &width, &height, &channels, 4));
+    int width = 0, height = 0, channels = 0;
+    Pixel* srcData = imageData.empty() ? nullptr
+                                       : reinterpret_cast<Pixel*>(stbi_load_from_memory(imageData.data(), int(imageData.size()), &width, &height, &channels, 4));
     if (!srcData) {
-        throw std::runtime_error("Failed to load image");
+        // Картинки нет или она не читается - пустое место её размера: из-за значка программа падать не должна
+        platform().log("Картинка не загрузилась, вместо неё пусто");
+        texture = std::make_shared<ImageTexture>((std::max)(1, targetHeight), (std::max)(1, targetHeight));
+        std::fill(texture->data.begin(), texture->data.end(), Pixel(0, 0));
+        cache.put(cacheKey, texture);
+        return texture;
     }
 
     int targetWidth = static_cast<int>(static_cast<float>(width) / static_cast<float>(height) * targetHeight);

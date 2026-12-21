@@ -34,13 +34,18 @@ Platform makeDefaultPlatform() {
         };
         std::filesystem::path path(resourceName);
         auto libraryResource = libraryResources.find(resourceName);
-        if (libraryResource != libraryResources.end())
-            path = std::filesystem::path(VGUI_RESOURCE_DIR) / libraryResource->second;
+        if (libraryResource != libraryResources.end()) {
+            std::filesystem::path resourceDirectory = platform().resourceDirectory.empty() ? std::filesystem::u8path(VGUI_RESOURCE_DIR)
+                                                                                           : std::filesystem::path(platform().resourceDirectory);
+            path = resourceDirectory / libraryResource->second;
+        }
 
         std::ifstream file(path, std::ios::binary);
         std::vector<unsigned char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        if (bytes.empty())
-            std::cerr << "VisorGUI: failed to load resource " << path.string() << std::endl;
+        if (bytes.empty()) {
+            std::u8string name = path.u8string();
+            platform().log("Не загрузился ресурс " + std::string(name.begin(), name.end()));
+        }
         return bytes;
     };
 

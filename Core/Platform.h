@@ -18,6 +18,10 @@ struct Platform {
     // Загрузка ресурса (шрифта .ttf, картинки) по имени; по умолчанию имя - путь к файлу
     std::function<std::vector<unsigned char>(const std::wstring &resourceName)> loadResource;
 
+    // Папка Resources самой библиотеки (шрифт, картинки виджетов) для загрузки по умолчанию; пусто - путь исходников, записанный при сборке.
+    // Программа, которую переносят в другую папку, задаёт её от своего exe: путь при сборке после переноса не существует
+    std::wstring resourceDirectory;
+
     // Положение курсора мыши в окне, в пикселях; по умолчанию - SDL_GetMouseState
     std::function<glm::ivec2()> cursorPosition;
 
