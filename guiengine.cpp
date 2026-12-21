@@ -103,9 +103,10 @@ bool GuiEngine::handleEvent(const SDL_Event& event) {
         }
     }
 
-    // Ctrl+C копирует выделенный текст, пока клавиатуру не держит поле ввода
-    if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_c && (event.key.keysym.mod & KMOD_CTRL) &&
-        guiContext.focusedWidget() == nullptr && selection.copyToClipboard())
+    // Ctrl+C (без Shift и Alt - те сочетания у программы свои) копирует выделенный текст, пока клавиатуру не держит поле ввода
+    bool isCopyKeys = event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_c && (event.key.keysym.mod & KMOD_CTRL) &&
+                      !(event.key.keysym.mod & (KMOD_SHIFT | KMOD_ALT));
+    if (isCopyKeys && guiContext.focusedWidget() == nullptr && selection.copyToClipboard())
         return true;
 
     // Нажатие левой кнопкой мимо текста снимает прежнее выделение
