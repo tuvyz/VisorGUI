@@ -34,8 +34,7 @@ public:
         if (!isNeedScroll)
             return false;
 
-        glm::ivec2 mousePos;
-        SDL_GetMouseState(&mousePos.x, &mousePos.y);
+        glm::ivec2 mousePos = platform().cursorPosition();
 
         // Проверка на пересечение с курсором
         if (event.type != SDL_MOUSEWHEEL) {

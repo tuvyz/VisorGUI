@@ -70,6 +70,9 @@ bool ScrollAreaWidget::handleEvent(const SDL_Event& event) {
         }
     }
 
+    // Запоминается сразу: событие может забрать ребёнок, а погаснуть при уходе курсора он должен всё равно
+    isCursorOnWidget = true;
+
     // Курсор над заголовком таскаемого окна - стрелки во все стороны (дети вроде крестика ниже перебьют его своим)
     if (isDraggable && guiContext->cursorPosition().y < widgetPos.y + offsetWorkArea.y)
         guiContext->setSystemCursor(SDL_SYSTEM_CURSOR_SIZEALL);
@@ -97,8 +100,6 @@ bool ScrollAreaWidget::handleEvent(const SDL_Event& event) {
         setFocus();
         return true;
     }
-
-    isCursorOnWidget = true;
 
     // Нажатие и колёсико над окном окно забирает себе, чтобы они не проваливались в мир. Отпускание кнопки пропускается дальше:
     // иначе начатое в мире действие (вращение камеры, разрушение кликом) не узнает, что кнопку отпустили над окном

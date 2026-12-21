@@ -115,6 +115,9 @@ void AbstractWidget::initShader() {
 
 // Обновление виджета и перерисовка
 void AbstractWidget::update() {
+    // Пометки снимаются здесь, а не только в рендере: ребёнок, обновлённый вместе с родителем, не обновится в том же кадре ещё раз сам
+    isNeedUpdate = false;
+    isNeedRedraw = false;
     calcWidgetSize();
     calcWidgetPos();
     calcWorkArea();
@@ -643,6 +646,9 @@ void AbstractWidget::removeObjectChild(GuiObject* object) {
 
 // Заблокировать/разблокировать: заблокированный виджет не принимает ввод и рисуется приглушённым
 void AbstractWidget::setBlocking(bool b) {
+    // Программы зовут это каждый кадр: без перемены перерисовывать нечего
+    if (isBlocked == b)
+        return;
     isBlocked = b;
     if (isBlocked)
         cursorType = SDL_SYSTEM_CURSOR_ARROW;
