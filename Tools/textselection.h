@@ -31,7 +31,8 @@ public:
 
     // Нажатие на текст виджета; clicks - число щелчков подряд (2 - слово, 3 - строка). false - курсор не над текстом
     bool begin(AbstractWidget *widget, glm::ivec2 cursor, int clicks);
-    // Протяжка с зажатой кнопкой: конец выделения - у ближайшего к курсору символа в том же окне
+    // Протяжка с зажатой кнопкой: конец выделения - у ближайшего к курсору символа в том же окне, после двойного щелчка - целыми
+    // словами, после тройного - целыми строками
     void dragTo(glm::ivec2 cursor);
     // Кнопку отпустили
     void endDrag() {isDragging = false;}
@@ -77,6 +78,9 @@ private:
 
     TextPoint anchor;                     // Где выделение начато
     TextPoint focus;                      // Где оно сейчас кончается
+    int clicksCount = 1;                  // Каким щелчком начато: 1 - символы, 2 - слова, 3 - строки
+    TextPoint firstStart;                 // Слово или строка щелчка: протяжка его не укорачивает
+    TextPoint firstEnd;
     bool isDragging = false;
     bool isStartedThisClick = false;
     std::map<const AbstractWidget*, std::vector<std::pair<int, int>>> ranges; // Выделенные символы по строкам виджетов

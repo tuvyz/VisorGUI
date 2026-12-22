@@ -43,6 +43,26 @@ bool isWordSymbol(wchar_t symbol) {
 }
 
 
+// Что выделяет щелчок у границы символа symbol: слово (clicks = 2) или вся строка (3); конец не входит. Щелчок за последней буквой слова
+// берёт это слово
+std::pair<int, int> unitRange(const std::wstring &text, int symbol, int clicks) {
+    int symbolsCount = int(text.size());
+    if (clicks >= 3 || symbolsCount == 0)
+        return {0, symbolsCount};
+    int start = (std::min)(symbol, symbolsCount - 1);
+    if (!isWordSymbol(text[start]) && start > 0 && isWordSymbol(text[start - 1]))
+        --start;
+    int end = start + 1;
+    if (isWordSymbol(text[start])) {
+        while (start > 0 && isWordSymbol(text[start - 1]))
+            --start;
+        while (end < symbolsCount && isWordSymbol(text[end]))
+            ++end;
+    }
+    return {start, end};
+}
+
+
 // Текст в UTF-8 для буфера обмена (wchar_t в Windows - UTF-16 с суррогатными парами, в Linux - UTF-32)
 std::string toUtf8(const std::wstring &text) {
     std::string result;
@@ -125,27 +145,14 @@ bool TextSelection::begin(AbstractWidget *widget, glm::ivec2 cursor, int clicks)
 
     anchor = {widget, run, symbol};
     focus = anchor;
-    const std::wstring &text = widget->getSelectableRuns()[run].text;
-    int symbolsCount = int(text.size());
-
-    if (clicks >= 3) {
-        anchor.symbol = 0;
-        focus.symbol = symbolsCount;
-    } else if (clicks == 2 && symbolsCount > 0) {
-        // Слово под курсором; щелчок за последней буквой слова берёт это слово
-        int start = (std::min)(symbol, symbolsCount - 1);
-        if (!isWordSymbol(text[start]) && start > 0 && isWordSymbol(text[start - 1]))
-            --start;
-        int end = start + 1;
-        if (isWordSymbol(text[start])) {
-            while (start > 0 && isWordSymbol(text[start - 1]))
-                --start;
-            while (end < symbolsCount && isWordSymbol(text[end]))
-                ++end;
-        }
-        anchor.symbol = start;
-        focus.symbol = end;
+    clicksCount = std::clamp(clicks, 1, 3);
+    if (clicksCount > 1) {
+        std::pair<int, int> unit = unitRange(widget->getSelectableRuns()[run].text, symbol, clicksCount);
+        anchor.symbol = unit.first;
+        focus.symbol = unit.second;
     }
+    firstStart = anchor;
+    firstEnd = focus;
 
     isDragging = true;
     isStartedThisClick = true;
@@ -157,7 +164,8 @@ bool TextSelection::begin(AbstractWidget *widget, glm::ivec2 cursor, int clicks)
 
 
 
-// Протяжка с зажатой кнопкой: конец выделения - у ближайшего к курсору символа в том же окне
+// Протяжка с зажатой кнопкой: конец выделения - у ближайшего к курсору символа в том же окне, после двойного щелчка - целыми словами,
+// после тройного - целыми строками
 void TextSelection::dragTo(glm::ivec2 cursor) {
     if (anchor.widget == nullptr)
         return;
@@ -165,7 +173,13 @@ void TextSelection::dragTo(glm::ivec2 cursor) {
     TextPoint best;
     int bestVertical = -1;
     int bestHorizontal = -1;
+    int index = -1;
+    int bestIndex = -1;
+    int firstIndex = -1;
     for (const OrderedRun &ordered : orderedRuns(rootOf(anchor.widget))) {
+        ++index;
+        if (ordered.widget == firstStart.widget && ordered.run == firstStart.run)
+            firstIndex = index;
         const SelectableRun &run = ordered.widget->getSelectableRuns()[ordered.run];
         glm::ivec2 widgetPos = glm::ivec2(ordered.widget->getWidgetPos());
         int top = widgetPos.y + run.position.y;
@@ -180,11 +194,19 @@ void TextSelection::dragTo(glm::ivec2 cursor) {
         bestVertical = vertical;
         bestHorizontal = horizontal;
         best = {ordered.widget, ordered.run, nearestSymbol(run, cursor.x - left)};
+        bestIndex = index;
     }
 
     if (best.widget == nullptr)
         return;
     focus = best;
+    if (clicksCount > 1 && firstIndex >= 0) {
+        std::pair<int, int> unit = unitRange(best.widget->getSelectableRuns()[best.run].text, best.symbol, clicksCount);
+        bool isSameRun = bestIndex == firstIndex;
+        bool isBefore = bestIndex < firstIndex || (isSameRun && unit.first < firstStart.symbol);
+        anchor = isBefore ? firstEnd : firstStart;
+        focus.symbol = isBefore ? unit.first : isSameRun ? (std::max)(unit.second, firstEnd.symbol) : unit.second;
+    }
     recompute();
 }
 
