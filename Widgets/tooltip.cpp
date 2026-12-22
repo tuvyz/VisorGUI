@@ -45,28 +45,33 @@ void ToolTip::showText(const std::wstring &text, glm::ivec2 cursorPos) {
 
 
 
-// Перенос текста по словам на строки и размер подсказки под них
+// Перенос текста по словам на строки и размер подсказки под них; перевод строки в тексте начинает новую
 void ToolTip::layoutLines() {
     // Строка не шире, стандартных единиц
     int maxLineWidth = 440;
 
     lines.clear();
-    std::wstring line;
-    size_t wordStart = 0;
-    while (wordStart <= contextText.size()) {
-        size_t wordEnd = (std::min)(contextText.find(L' ', wordStart), contextText.size());
-        std::wstring word = contextText.substr(wordStart, wordEnd - wordStart);
-        std::wstring extended = line.empty() ? word : line + L' ' + word;
-        if (!line.empty() && guiContext->textRenderer.calculateTextSize(extended, fontSize).width > maxLineWidth) {
-            lines.push_back(line);
-            line = word;
-        } else {
-            line = extended;
+    size_t paragraphStart = 0;
+    while (paragraphStart <= contextText.size()) {
+        size_t paragraphEnd = (std::min)(contextText.find(L'\n', paragraphStart), contextText.size());
+        std::wstring line;
+        size_t wordStart = paragraphStart;
+        while (wordStart <= paragraphEnd) {
+            size_t wordEnd = (std::min)(contextText.find(L' ', wordStart), paragraphEnd);
+            std::wstring word = contextText.substr(wordStart, wordEnd - wordStart);
+            std::wstring extended = line.empty() ? word : line + L' ' + word;
+            if (!line.empty() && guiContext->textRenderer.calculateTextSize(extended, fontSize).width > maxLineWidth) {
+                lines.push_back(line);
+                line = word;
+            } else {
+                line = extended;
+            }
+            wordStart = wordEnd + 1;
         }
-        wordStart = wordEnd + 1;
+        if (!line.empty())
+            lines.push_back(line);
+        paragraphStart = paragraphEnd + 1;
     }
-    if (!line.empty())
-        lines.push_back(line);
 
     int textWidth = 0;
     for (std::wstring &textLine : lines)
