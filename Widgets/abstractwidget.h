@@ -161,7 +161,7 @@ public:
     virtual void setFocus() {guiContext->setFocus(this);}
     virtual void resetFocus() {guiContext->resetFocus();}
 
-    // Установка текста
+    // Установка текста; размер и текстура обновятся в ближайшем рендере
     virtual void setText(std::wstring text);
 
     // Установка размера шрифта

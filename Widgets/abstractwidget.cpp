@@ -657,11 +657,10 @@ void AbstractWidget::setBlocking(bool b) {
     updateLater();
 }
 
-// Установка текста
+// Установка текста; размер и текстура обновятся в ближайшем рендере
 void AbstractWidget::setText(std::wstring text) {
     contextText = text;
-    if (texture.isInitialized())
-        update();
+    updateLater();
 }
 
 
