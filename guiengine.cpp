@@ -7,6 +7,8 @@ namespace vgui {
 GuiEngine::GuiEngine(SDL_Window* window)
     : guiContext(window)
 {
+    detail::installClipboardHistoryPaste();
+
     // Подсказка у курсора
     toolTip = new ToolTip;
     toolTip->setGuiContext(&guiContext);

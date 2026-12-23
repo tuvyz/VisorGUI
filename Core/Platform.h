@@ -51,6 +51,9 @@ struct DefaultCursorState {
     std::map<SDL_SystemCursor, SDL_Cursor*> cursors;
 };
 
+// Вставка из журнала буфера обмена Windows (Win+V) для старых SDL; зовёт GuiEngine, повторный вызов ничего не делает
+void installClipboardHistoryPaste();
+
 // Попадание точки в прямоугольник
 template<typename PointType, typename SizeType>
 bool isPointInsideRectangle(const PointType &point, const glm::dvec2 &rectOrigin, const MySize<SizeType> &rectSize) {
