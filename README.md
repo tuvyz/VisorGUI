@@ -67,7 +67,7 @@ Two things every program needs besides the widgets (see `Core/WindowFrame.h`):
 
 ## Text selection
 
-Text can be selected with the mouse like in a browser: drag across labels (and across several widgets of one window, in widget tree order), double click selects a word, triple click a line, `Ctrl+C` copies (lines at the same height are joined with tabs, so a table pastes into a spreadsheet). A click elsewhere clears the selection. The fill is `theme().inputSelection`; on a dark fill the selected letters are white, on a light one they keep their colour. Text fields use the same look.
+Text can be selected with the mouse like in a browser: drag across labels (and across several widgets of one window, in widget tree order), double click selects a word, triple click a line, `Ctrl+C` (in any keyboard layout) or the right-click menu copies (lines at the same height are joined with tabs, so a table pastes into a spreadsheet). A click elsewhere clears the selection. The fill is `theme().inputSelection`; on a dark fill the selected letters are white, on a light one they keep their colour. Text fields use the same look.
 
 `Label` supports it out of the box. A custom widget draws its text with `drawSelectableText` instead of `texture.drawText` (only from `updateTexture`) and calls `handleTextSelection(event)` from `handleEvent`. `setTextSelectable(false)` turns it off for a widget, e.g. a label lying over something clickable or HUD text over a game world, where a press on the text should go through.
 
