@@ -45,6 +45,9 @@ private:
     void updateTexture() override;
 };
 
+// Меню у курсора с пунктом «Копировать» для выделенного текста контекста
+void showCopyMenu(GuiContext *guiContext);
+
 } // namespace vgui
 
 #endif // POPUPMENU_H

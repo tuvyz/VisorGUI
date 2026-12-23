@@ -140,4 +140,19 @@ void PopupMenu::updateTexture() {
 }
 
 
+
+
+// Меню у курсора с пунктом «Копировать» для выделенного текста контекста
+void showCopyMenu(GuiContext *guiContext) {
+    // Ширина меню в стандартных пикселях
+    int menuWidth = 170;
+    glm::vec2 standardCursor = glm::vec2(guiContext->cursorPosition()) / float(guiContext->windowScaleFactor());
+    PopupMenu *menu = new PopupMenu(standardCursor, {L"Копировать"}, menuWidth);
+    menu->eventManager().subscribe<PopupMenu::ItemSelected_Event>(guiContext, [guiContext](const PopupMenu::ItemSelected_Event &) {
+        guiContext->textSelection.copyToClipboard();
+    });
+    guiContext->hideToolTip();
+    guiContext->showPopup(menu);
+}
+
 } // namespace vgui

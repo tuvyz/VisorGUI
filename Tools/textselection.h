@@ -39,6 +39,12 @@ public:
     // Тянут ли сейчас выделение
     bool dragging() const {return isDragging;}
 
+    // Правая кнопка над текстом виджета: по выделенному - выделение остаётся, мимо него - выделяется строка под курсором.
+    // false - курсор не над текстом
+    bool selectForMenu(AbstractWidget *widget, glm::ivec2 cursor);
+    // Есть выделенное, и курсор в том же окне, где оно
+    bool isInWindowAt(glm::ivec2 cursor) const;
+
     // Нет выделенных символов
     bool isEmpty() const {return ranges.empty();}
     // Снять выделение

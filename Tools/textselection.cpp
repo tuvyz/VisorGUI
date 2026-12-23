@@ -214,6 +214,33 @@ void TextSelection::dragTo(glm::ivec2 cursor) {
 
 
 
+// Правая кнопка над текстом виджета: по выделенному - выделение остаётся, мимо него - выделяется строка под курсором.
+// false - курсор не над текстом
+bool TextSelection::selectForMenu(AbstractWidget *widget, glm::ivec2 cursor) {
+    int run = 0;
+    int symbol = 0;
+    if (!hitWidget(widget, cursor, run, symbol))
+        return false;
+    std::pair<int, int> selected = range(widget, run);
+    if (selected.second > selected.first && symbol >= selected.first && symbol <= selected.second)
+        return true;
+    begin(widget, cursor, 3);
+    endDrag();
+    return true;
+}
+
+// Есть выделенное, и курсор в том же окне, где оно
+bool TextSelection::isInWindowAt(glm::ivec2 cursor) const {
+    if (isEmpty() || anchor.widget == nullptr)
+        return false;
+    AbstractWidget *root = rootOf(anchor.widget);
+    return detail::isPointInsideRectangle(cursor, root->getWidgetPos(), root->getWidgetSize());
+}
+
+
+
+
+
 // Снять выделение
 void TextSelection::clear() {
     anchor = {};

@@ -1,4 +1,5 @@
 #include <VisorGUI/guiengine.h>
+#include <VisorGUI/Widgets/popupmenu.h>
 
 
 namespace vgui {
@@ -105,8 +106,9 @@ bool GuiEngine::handleEvent(const SDL_Event& event) {
         }
     }
 
-    // Ctrl+C (без Shift и Alt - те сочетания у программы свои) копирует выделенный текст, пока клавиатуру не держит поле ввода
-    bool isCopyKeys = event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_c && (event.key.keysym.mod & KMOD_CTRL) &&
+    // Ctrl+C (без Shift и Alt - те сочетания у программы свои) копирует выделенный текст, пока клавиатуру не держит поле ввода. Клавиша
+    // узнаётся по месту, а не по букве: в русской раскладке на ней «с»
+    bool isCopyKeys = event.type == SDL_KEYDOWN && event.key.keysym.scancode == SDL_SCANCODE_C && (event.key.keysym.mod & KMOD_CTRL) &&
                       !(event.key.keysym.mod & (KMOD_SHIFT | KMOD_ALT));
     if (isCopyKeys && guiContext.focusedWidget() == nullptr && selection.copyToClipboard())
         return true;
@@ -118,6 +120,13 @@ bool GuiEngine::handleEvent(const SDL_Event& event) {
     bool isEventProcessed = dispatchEvent(event);
     if (isLeftPress && !selection.startedThisClick())
         selection.clear();
+
+    // Правая кнопка рядом с выделенным текстом, никому не нужная, - то же меню «Копировать»
+    bool isRightPress = event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT;
+    if (isRightPress && !isEventProcessed && guiContext.popupObject() == nullptr && selection.isInWindowAt(glm::ivec2(event.button.x, event.button.y))) {
+        showCopyMenu(&guiContext);
+        return true;
+    }
     return isEventProcessed;
 }
 

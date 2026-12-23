@@ -1,4 +1,5 @@
 #include <VisorGUI/Widgets/abstractwidget.h>
+#include <VisorGUI/Widgets/popupmenu.h>
 
 
 namespace vgui {
@@ -584,7 +585,8 @@ void AbstractWidget::drawSelectableText(glm::ivec2 basePos, const std::wstring &
 
 
 
-// Нажатие и наведение на выделяемый текст: начинает выделение (true - событие забрано), над текстом ставит курсор-палочку.
+// Нажатие и наведение на выделяемый текст: начинает выделение (true - событие забрано), над текстом ставит курсор-палочку, правая
+// кнопка - меню «Копировать».
 // Виджет зовёт это из своего handleEvent
 bool AbstractWidget::handleTextSelection(const SDL_Event &event) {
     if (!isTextSelectable || selectableRuns.empty() || guiContext == nullptr)
@@ -600,6 +602,13 @@ bool AbstractWidget::handleTextSelection(const SDL_Event &event) {
 
     if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT && cursorInWidget())
         return guiContext->textSelection.begin(this, glm::ivec2(event.button.x, event.button.y), event.button.clicks);
+
+    // Правая кнопка - меню «Копировать»: выделенного или строки под курсором
+    if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_RIGHT && cursorInWidget() &&
+        guiContext->textSelection.selectForMenu(this, glm::ivec2(event.button.x, event.button.y))) {
+        showCopyMenu(guiContext);
+        return true;
+    }
     return false;
 }
 
